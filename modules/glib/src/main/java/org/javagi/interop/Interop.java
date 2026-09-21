@@ -46,7 +46,6 @@ import static java.lang.classfile.ClassFile.ACC_STATIC;
 import static java.lang.foreign.MemorySegment.NULL;
 import static java.lang.foreign.ValueLayout.*;
 import static java.util.Objects.requireNonNull;
-import static java.util.Objects.requireNonNullElse;
 import static org.javagi.base.TransferOwnership.*;
 
 /**
@@ -631,61 +630,6 @@ public class Interop {
             if (transfer != NONE)
                 GLib.free(address);
         }
-    }
-
-    /**
-     * Allocate memory for this object. Java-GI must be able to marshal the
-     * object, which means it must implement the {@link Proxy} interface, a
-     * primitive type, a String, an {@link Enumeration}, a
-     * {@code Set<Enumeration>}, or an existing MemorySegment (returned as-is).
-     * <p>
-     * For most primitive types, the value is written in a newly allocated
-     * memory segment. Integers however are returned as an address; for the
-     * reason why, read the GLib documentation for the {@code GINT_TO_POINTER}
-     * and {@code GPOINTER_TO_INT} macros. The same is done for GTypes
-     * (for compatibility with {@code GTYPE_TO_POINTER} and vice versa).
-     *
-     * @param o the object to allocate memory for
-     * @param alloc the memory allocator
-     * @return the allocated memory holding the object
-     */
-    @SuppressWarnings("unchecked") // The cast to Set<Enumeration> is checked
-    public static MemorySegment getAddress(@Nullable Object o, SegmentAllocator alloc) {
-        return switch (o) {
-            // null pointer
-            case null        -> NULL;
-            // existing MemorySegment
-            case MemorySegment m -> m;
-            // string
-            case String s    -> alloc.allocateFrom(s);
-            // filename
-            case Filename f  -> f.toMemorySegment(alloc);
-            // primitive value
-            case Boolean b   -> alloc.allocateFrom(JAVA_INT, b ? 1 : 0);
-            case Byte b      -> alloc.allocateFrom(JAVA_BYTE, b);
-            case Character c -> alloc.allocateFrom(JAVA_CHAR, c);
-            case Double d    -> alloc.allocateFrom(JAVA_DOUBLE, d);
-            case Float f     -> alloc.allocateFrom(JAVA_FLOAT, f);
-            case Integer i   -> MemorySegment.ofAddress((long) i); // GINT_TO_POINTER()
-            case Long l      -> longAsInt()
-                                    ? alloc.allocateFrom(JAVA_INT, l.intValue())
-                                    : alloc.allocateFrom(JAVA_LONG, l);
-            case Short s     -> alloc.allocateFrom(JAVA_SHORT, s);
-            // proxy instance
-            case Proxy p     -> requireNonNullElse(p.handle(), NULL);
-            // gtype
-            case Type t      -> MemorySegment.ofAddress(t.getValue()); // GTYPE_TO_POINTER()
-            // alias
-            case Alias<?> a  -> getAddress(a.getValue(), alloc);
-            // enum
-            case Enumeration e -> getAddress(e.getValue(), alloc);
-            // flags (empty set)
-            case Set<?> s when s.isEmpty() -> getAddress(0, alloc);
-            // flags
-            case Set<?> s when s.iterator().next() instanceof Enum -> getAddress(enumSetToInt((Set) s), alloc);
-            default -> throw new IllegalArgumentException(
-                    "Not a MemorySegment, String, Filename, primitive, enum/flags or Proxy type");
-        };
     }
 
     /**
@@ -1889,12 +1833,17 @@ public class Interop {
      * @param  set the set of enums
      * @return the resulting bitfield
      */
-    public static <T extends Enum<T>> int enumSetToInt(@Nullable Set<T> set) {
+    public static <T extends Enum<T>> int enumSetToInt(@Nullable Set<@Nullable T> set) {
         if (set == null || set.isEmpty())
             return 0;
 
-        @SuppressWarnings("unchecked") // class of element of Set<T> is a Class<T>
-        var cls = (Class<T>) set.iterator().next().getClass();
+        Class<T> cls;
+        try {
+            cls = getElementClass(set);
+        } catch (NullPointerException _) {
+            return 0;
+        }
+
         T[] constants = cls.getEnumConstants();
         boolean isFlags = cls.isAnnotationPresent(Flags.class);
         int bitfield = 0;
@@ -1912,6 +1861,15 @@ public class Interop {
             }
         }
         return bitfield;
+    }
+
+    @SuppressWarnings("unchecked") // class of element of Set<T> is a Class<T>
+    private static <T> Class<T> getElementClass(Set<@Nullable T> set) throws NullPointerException {
+        for (T elem : set) {
+            if (elem != null)
+                return (Class<T>) elem.getClass();
+        }
+        throw new NullPointerException("Set does not contain any non-null elements");
     }
 
     /**

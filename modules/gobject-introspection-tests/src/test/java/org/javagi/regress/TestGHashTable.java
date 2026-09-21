@@ -21,7 +21,6 @@ package org.javagi.regress;
 
 import org.gnome.gi.regress.TestEnum;
 import org.gnome.gi.regress.TestFlags;
-import org.gnome.glib.GLib;
 import org.gnome.glib.HashTable;
 import org.gnome.gobject.Value;
 import org.javagi.base.Out;
@@ -51,12 +50,7 @@ public class TestGHashTable {
     }
 
     HashTable<String, Value> gvalueMap(Arena arena) {
-        HashTable<String, Value> map = new HashTable<>(
-                GLib::strHash,
-                GLib::strEqual,
-                Interop::getString,
-                Value::new);
-
+        HashTable<String, Value> map = new HashTable<>(String.class, Value.class);
         Value v1 = new Value(arena);
         v1.init(Types.INT);
         v1.setInt(12);
@@ -138,13 +132,8 @@ public class TestGHashTable {
 
     @Test
     void noneIn() {
-        HashTable<String, String> map = new HashTable<>(
-                GLib::strHash,
-                GLib::strEqual,
-                Interop::getString,
-                Interop::getString);
+        HashTable<String, String> map = new HashTable<>(String.class, String.class);
         map.putAll(EXPECTED_HASH);
-
         testGhashNothingIn(map);
         testGhashNothingIn2(map);
     }
@@ -156,6 +145,7 @@ public class TestGHashTable {
         assertEquals(1, returned.size());
         assertTrue(returned.contains("wibble"));
         HashTable<String, String> ghash = returned.get("wibble");
+        assertNotNull(ghash);
         assertEquals(3, ghash.size());
         // We can't do anything else with the value.
         // Nested hash tables are not supported in Java-GI.

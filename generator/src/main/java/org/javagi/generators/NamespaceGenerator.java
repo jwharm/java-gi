@@ -167,17 +167,17 @@ public class NamespaceGenerator extends RegisteredTypeGenerator {
             if (!a.skipJava()) {
                 RegisteredType target = a.lookup();
                 if (target instanceof Class c)
-                    spec.addStatement(register(c.constructorName(), a.typeName(), c.typeClassName()));
+                    spec.addStatement(register(a.constructorName(), a.typeName(), c.typeClassName()));
                 else if (target instanceof Interface i)
-                    spec.addStatement(register(i.constructorName(), a.typeName(), i.typeClassName()));
+                    spec.addStatement(register(a.constructorName(), a.typeName(), i.typeClassName()));
                 else if (target instanceof Enumeration e && e.getTypeFunc() != null)
                     spec.addStatement(registerEnum(e.constructorName(), a.typeName()));
                 else if (target instanceof Bitfield b && b.getTypeFunc() != null)
                     spec.addStatement(registerEnum(b.constructorName(), a.typeName()));
                 else if (target instanceof Record r && r.getTypeFunc() != null)
-                    spec.addStatement(register(r.constructorName(), a.typeName(), null));
-                else if (target instanceof Boxed b)
-                    spec.addStatement(register(b.constructorName(), a.typeName(), null));
+                    spec.addStatement(register(a.constructorName(), a.typeName(), null));
+                else if (target instanceof Boxed)
+                    spec.addStatement(register(a.constructorName(), a.typeName(), null));
             }
         }
 

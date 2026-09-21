@@ -20,6 +20,7 @@
 package org.javagi.gir;
 
 import org.javagi.configuration.ClassNames;
+import org.javagi.javapoet.ArrayTypeName;
 import org.javagi.javapoet.ParameterizedTypeName;
 import org.javagi.javapoet.TypeName;
 
@@ -79,10 +80,14 @@ public final class Type extends GirElement implements AnyType, TypeReference {
         var elements = new TypeName[anyTypes().size()];
         int i = 0;
         for (var anyType : anyTypes()) {
-            if (anyType instanceof Type t)
+            if (anyType instanceof Type t) {
                 elements[i++] = t.typeName().box();
-            else {
-                // Fallback to pointer for a list of arrays
+            } else if (anyType instanceof Array a && "GLib.ByteArray".equals(a.name())) {
+                // A list of GByteArray is a List<byte[]>
+                TypeName byteArray = ArrayTypeName.of(byte.class);
+                return ParameterizedTypeName.get(rawType, byteArray);
+            } else {
+                // Fallback to pointer for any other list of arrays
                 TypeName pointer = TypeName.get(MemorySegment.class);
                 return ParameterizedTypeName.get(rawType, pointer);
             }

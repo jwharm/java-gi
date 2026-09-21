@@ -19,11 +19,11 @@
 
 package org.gnome.glib;
 
-import org.gnome.gobject.GObjects;
 import org.javagi.base.TransferOwnership;
 import org.javagi.base.Proxy;
 import org.javagi.base.ProxyInstance;
-import org.javagi.gobject.types.Types;
+import org.javagi.operations.NativeOperations;
+import org.javagi.base.TypeReference;
 import org.javagi.interop.Interop;
 import org.jspecify.annotations.NullMarked;
 import org.jspecify.annotations.Nullable;
@@ -34,11 +34,8 @@ import java.lang.ref.Cleaner;
 import java.util.AbstractSequentialList;
 import java.util.ListIterator;
 import java.util.NoSuchElementException;
-import java.util.function.Consumer;
-import java.util.function.Function;
 
 import static org.javagi.base.TransferOwnership.*;
-import static org.javagi.interop.Interop.getAddress;
 
 /**
  * Java wrapper for <a href="https://docs.gtk.org/glib/struct.List.html">GLib.List</a>
@@ -59,17 +56,7 @@ public class List<E> extends AbstractSequentialList<@Nullable E> implements Prox
     // Used to dispose the list and, optionally, its items
     private static final Cleaner CLEANER = Cleaner.create();
 
-    // This allocator is used to allocate memory for native Strings
-    private final SegmentAllocator alloc = Interop.mallocAllocator();
-
-    // The GType of the elements
-    private final Type type;
-
-    // Used to construct a Java instance for a native object
-    private final Function<@Nullable MemorySegment, @Nullable E> make;
-
-    // Used to free a removed object
-    private final @Nullable Consumer<@Nullable E> free;
+    private final NativeOperations<E> operations;
 
     // The current head of the List. It is a mutable field, because add/remove
     // operations on an List can change/remove the head
@@ -79,59 +66,49 @@ public class List<E> extends AbstractSequentialList<@Nullable E> implements Prox
     private final Finalizer<E> finalizer;
 
     /**
-     * Create a new {@code GLib.List} wrapper.
-     *
-     * @param address   the memory address of the head element of the List
-     * @param type      gtype of the list elements
-     * @param make      a function to construct element instances
-     * @param free      a function to free element instances. If
-     *                  {@code ownership} is "none" or "container", this can
-     *                  safely be set to {@code null}.
-     * @param ownership whether to free memory automatically
-     */
-    public List(@Nullable MemorySegment address,
-                Type type,
-                Function<@Nullable MemorySegment, E> make,
-                @Nullable Consumer<@Nullable E> free,
-                TransferOwnership ownership) {
-        this.head = address == null || MemorySegment.NULL.equals(address) ? null : new ListNode(address);
-        this.type = type;
-        this.make = make;
-        this.free = free;
-        this.finalizer = new List.Finalizer<>(address, type, make, free, ownership);
-        CLEANER.register(this, finalizer);
-    }
-
-    /**
      * Create a wrapper for a new, empty {@code GLib.List}.
      *
-     * @param type      gtype of the list elements
-     * @param make      a function to construct element instances
-     * @param free      a function to free element instances. If
-     *                  {@code ownership} is "none" or "container", this can
-     *                  safely be set to {@code null}.
+     * @param cls       the (Java) class of the list elements
      * @param ownership whether to free memory automatically
      */
-    public List(Type type,
-                Function<@Nullable MemorySegment, E> make,
-                @Nullable Consumer<E> free,
-                TransferOwnership ownership) {
-        this(MemorySegment.NULL, type, make, free, ownership);
+    public List(Class<E> cls, TransferOwnership ownership) {
+        this(MemorySegment.NULL, cls, ownership);
     }
 
     /**
      * Create a new {@code GLib.List} wrapper.
      *
      * @param address   the memory address of the head element of the List
-     * @param type      gtype of the list elements
-     * @param make      a function to construct element instances
+     * @param cls       the (Java) class of the list elements
      * @param ownership whether to free memory automatically
      */
-    public List(@Nullable MemorySegment address,
-                Type type,
-                Function<@Nullable MemorySegment, E> make,
-                TransferOwnership ownership) {
-        this(address, type, make, null, ownership);
+    public List(@Nullable MemorySegment address, Class<E> cls, TransferOwnership ownership) {
+        this(address, NativeOperations.createFor(cls), ownership);
+    }
+
+    /**
+     * Create a new {@code GLib.List} wrapper.
+     *
+     * @param address   the memory address of the head element of the List
+     * @param typeRef   the (Java) type of the list elements
+     * @param ownership whether to free memory automatically
+     */
+    public List(@Nullable MemorySegment address, TypeReference<E> typeRef, TransferOwnership ownership) {
+        this(address, NativeOperations.createFor(typeRef), ownership);
+    }
+
+    /**
+     * Create a new {@code GLib.List} wrapper.
+     *
+     * @param address    the memory address of the head element of the SList
+     * @param operations operations on list values
+     * @param ownership  ownership status on the list and its values
+     */
+    List(@Nullable MemorySegment address, NativeOperations<E> operations, TransferOwnership ownership) {
+        this.head = address == null || MemorySegment.NULL.equals(address) ? null : new ListNode(address);
+        this.operations = operations;
+        this.finalizer = new List.Finalizer<>(address, operations, ownership);
+        CLEANER.register(this, finalizer);
     }
 
     /**
@@ -180,7 +157,7 @@ public class List<E> extends AbstractSequentialList<@Nullable E> implements Prox
                 direction = Direction.FORWARD;
                 if (last == null)
                     throw new IllegalStateException();
-                return make.apply(last.readData());
+                return operations.read(last.readData());
             }
 
             @Override
@@ -204,7 +181,7 @@ public class List<E> extends AbstractSequentialList<@Nullable E> implements Prox
                 direction = Direction.BACKWARD;
                 if (last == null)
                     throw new IllegalStateException();
-                return make.apply(last.readData());
+                return operations.read(last.readData());
             }
 
             @Override
@@ -226,7 +203,7 @@ public class List<E> extends AbstractSequentialList<@Nullable E> implements Prox
                 head = ListNode.deleteLink(head, node);
 
                 if (finalizer.ownership == FULL || finalizer.ownership == VALUES)
-                    freeElement(type, node.readData(), make, free);
+                    operations.free(node.readData());
             }
 
             @Override
@@ -235,21 +212,21 @@ public class List<E> extends AbstractSequentialList<@Nullable E> implements Prox
                     throw new IllegalStateException();
 
                 if (finalizer.ownership == FULL || finalizer.ownership == VALUES)
-                    freeElement(type, last.readData(), make, free);
+                    operations.free(last.readData());
 
-                last.writeData(getAddress(e, alloc));
+                last.writeData(operations.write(e));
             }
 
             @Override
             public void add(@Nullable E e) {
                 if (direction == Direction.BACKWARD) {
-                    head = ListNode.insertBefore(head, last, getAddress(e, alloc));
+                    head = ListNode.insertBefore(head, last, operations.write(e));
                     if (last == null)
                         throw new IllegalStateException();
                     last = last.readPrev();
                 } else {
                     ListNode next = last == null ? head : last.readNext();
-                    head = ListNode.insertBefore(head, next, getAddress(e, alloc));
+                    head = ListNode.insertBefore(head, next, operations.write(e));
                     next();
                 }
             }
@@ -484,20 +461,14 @@ public class List<E> extends AbstractSequentialList<@Nullable E> implements Prox
     private static final class Finalizer<E> implements Runnable {
 
         private final @Nullable MemorySegment address;
-        private final Type type;
-        private final Function<@Nullable MemorySegment, E> make;
-        private final @Nullable Consumer<@Nullable E> free;
+        private final NativeOperations<E> operations;
         private TransferOwnership ownership;
 
         public Finalizer(@Nullable MemorySegment address,
-                         Type type,
-                         Function<@Nullable MemorySegment, E> make,
-                         @Nullable Consumer<@Nullable E> free,
+                         NativeOperations<E> operations,
                          TransferOwnership ownership) {
             this.address = address;
-            this.type = type;
-            this.make = make;
-            this.free = free;
+            this.operations = operations;
             this.ownership = ownership;
         }
 
@@ -511,7 +482,7 @@ public class List<E> extends AbstractSequentialList<@Nullable E> implements Prox
                 if (ownership == FULL || ownership == VALUES) {
                     var node = new ListNode(address);
                     do {
-                        freeElement(type, node.readData(), make, free);
+                        operations.free(node.readData());
                         node = node.readNext();
                     } while (node != null);
                 }
@@ -527,28 +498,5 @@ public class List<E> extends AbstractSequentialList<@Nullable E> implements Prox
             else
                 action.run();
         }
-    }
-
-    /**
-     * Free a GList or GSList element.
-     *
-     * @param type    the GType of the element
-     * @param address the memory address of the element
-     * @param make    a function to create a Java instance from the memory address
-     * @param free    a function to free the Java instance
-     * @param <E>     the Java type of the element
-     */
-    static <E> void freeElement(Type type,
-                                @Nullable MemorySegment address,
-                                Function<@Nullable MemorySegment, @Nullable E> make,
-                                @Nullable Consumer<@Nullable E> free) {
-        if (address == null || address.equals(MemorySegment.NULL))
-            return;
-        if (GObjects.typeIsA(type, Types.OBJECT))
-            return;
-        if (free != null)
-            free.accept(make.apply(address));
-        else
-            GLib.free(address);
     }
 }

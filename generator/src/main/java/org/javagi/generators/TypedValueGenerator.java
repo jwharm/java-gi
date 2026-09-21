@@ -501,25 +501,15 @@ class TypedValueGenerator {
             if (type.anyTypes().size() != 1)
                 throw new UnsupportedOperationException("Unsupported element type: " + type);
 
-            // GType of the list elements
-            CodeBlock gtypeDeclaration;
-            if (type.anyTypes().getFirst() instanceof Type elementType)
-                gtypeDeclaration = getGTypeDeclaration(elementType);
+            var elemType = type.anyTypes().getFirst();
+
+            // Use TypeReference<> when the list element itself is a generic type
+            if (elemType.isGeneric())
+                return CodeBlock.of("new $T($L, new $T<$T>() {}, $T.$L)",
+                        type.typeName(), identifier, ClassNames.TYPE_REFERENCE, elemType.typeName().box(), ClassNames.TRANSFER_OWNERSHIP, transferOwnership);
             else
-                gtypeDeclaration = CodeBlock.of("$T.POINTER", ClassNames.TYPES);
-
-            // Generate lambdas or method references to create and destruct elements
-            CodeBlock elementConstructor = getElementConstructor(type, 0);
-            CodeBlock elementDestructor = getElementDestructor(type, 0);
-
-            var stmt = CodeBlock.builder().add("new $T($L, $L, $L",
-                    type.typeName(), identifier, gtypeDeclaration, elementConstructor);
-
-            if (elementDestructor != null)
-                stmt.add(", $L", elementDestructor);
-
-            return stmt.add(", $T.$L)", ClassNames.TRANSFER_OWNERSHIP, transferOwnership)
-                    .build();
+                return CodeBlock.of("new $T($L, $T.class, $T.$L)",
+                        type.typeName(), identifier, elemType.typeName(), ClassNames.TRANSFER_OWNERSHIP, transferOwnership);
         }
 
         // Generate constructor call for HashTable with generic types for keys and values
@@ -527,10 +517,16 @@ class TypedValueGenerator {
             if (type.anyTypes().size() != 2)
                 throw new UnsupportedOperationException("Unsupported element type: " + type);
 
-            CodeBlock keyConstructor = getElementConstructor(type, 0);
-            CodeBlock valueConstructor = getElementConstructor(type, 1);
+            var keyType = type.anyTypes().getFirst();
+            var valueType = type.anyTypes().getLast();
 
-            return CodeBlock.of("new $T($L, $L, $L)", type.typeName(), identifier, keyConstructor, valueConstructor);
+            // Use TypeReference<> when the list element itself is a generic type
+            if (keyType.isGeneric() || valueType.isGeneric())
+                return CodeBlock.of("new $1T($2L, new $3T<$4T>() {}, new $3T<$5T>() {})",
+                        type.typeName(), identifier, ClassNames.TYPE_REFERENCE, keyType.typeName().box(), valueType.typeName().box());
+            else
+                return CodeBlock.of("new $1T($2L, $3T.class, $4T.class)",
+                        type.typeName(), identifier, keyType.typeName(), valueType.typeName());
         }
 
         if (target != null && target.checkIsGBytes())
@@ -567,59 +563,6 @@ class TypedValueGenerator {
             return CodeBlock.of("$L != 0", identifier);
 
         return identifier;
-    }
-
-    private static CodeBlock getElementConstructor(Type type, int child) {
-        return switch (type.anyTypes().get(child)) {
-            case Type t when t.isString() ->
-                CodeBlock.of("$T::getString", ClassNames.INTEROP);
-            case Type t when t.isFilename() ->
-                CodeBlock.of("pointer -> new $T(pointer, $T.NONE)",
-                        ClassNames.FILENAME, ClassNames.TRANSFER_OWNERSHIP);
-            // GPOINTER_TO_INT()
-            case Type t when t.isInt32() && !t.isPointer() ->
-                CodeBlock.of("pointer -> (int) pointer.address()");
-            case Type t when t.isPrimitive() ->
-                CodeBlock.of("$T::get$L", ClassNames.INTEROP, primitiveClassName(t.javaType()));
-            case Type t when t.isMemorySegment() ->
-                CodeBlock.of("(_p -> _p)");
-            case Array _ ->
-                CodeBlock.of("(_p -> _p)");
-            case Type t when t.lookup() != null -> {
-                var elemTarget = t.lookup();
-                // For enum types (bitfield/enumeration) read an integer and call <EnumType>.of()
-                if (elemTarget instanceof EnumType enumType) {
-                    yield CodeBlock.of("(_ptr -> $T.of($T.getInteger(_ptr)))",
-                            enumType.typeName(), ClassNames.INTEROP);
-                } else if (elemTarget.checkIsGObject()) {
-                    yield CodeBlock.of("_ptr -> ($T) $T.get(_ptr, $L)",
-                            elemTarget.typeName(), ClassNames.INSTANCE_CACHE, elemTarget.constructorName());
-                } else {
-                    yield elemTarget.constructorName();
-                }
-            }
-            default ->
-                throw new UnsupportedOperationException("Unsupported element type: " + type);
-        };
-    }
-
-    private static CodeBlock getElementDestructor(Type type, int child) {
-        return switch (type.anyTypes().get(child)) {
-            case Array _ ->
-                CodeBlock.of("(_ -> {}) /* unsupported */");
-            case Type t when t.isString() ->
-                null;
-            case Type t when t.isFilename() ->
-                null;
-            case Type t when t.isPrimitive() ->
-                null;
-            case Type t when t.isMemorySegment() ->
-                CodeBlock.of("$T::free", ClassNames.G_LIB);
-            case Type t when t.lookup() != null ->
-                t.lookup().destructorName();
-            default ->
-                throw new UnsupportedOperationException("Unsupported element type: " + type);
-        };
     }
 
     private CodeBlock marshalNativeToJavaArray(Type type, String arraySize, CodeBlock identifier) {

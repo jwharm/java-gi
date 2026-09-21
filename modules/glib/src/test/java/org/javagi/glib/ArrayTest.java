@@ -25,7 +25,6 @@ import org.gnome.glib.GLib;
 import org.gnome.glib.HashTable;
 import org.junit.jupiter.api.Test;
 
-import java.lang.foreign.Arena;
 import java.nio.charset.StandardCharsets;
 
 import static java.util.Objects.requireNonNull;
@@ -38,20 +37,16 @@ public class ArrayTest {
      */
     @Test
     void testArray() {
-        try (var arena = Arena.ofConfined()) {
-            var table = HashTable.new_(GLib::strHash, GLib::strEqual);
-            for (int i = 0; i < 3; i++)
-                table.insert(
-                        Interop.allocate("key" + i, arena),
-                        Interop.allocate("val" + i, arena));
-            var values = table.getValuesAsPtrArray();
-            assertNotNull(values);
-            assertEquals(3, values.length);
-            for (int i = 0; i < 3; i++) {
-                String str = requireNonNull(Interop.getString(values[i]));
-                assertEquals(4, str.length());
-                assertTrue(str.startsWith("val"));
-            }
+        var table = new HashTable<>(String.class, String.class);
+        for (int i = 0; i < 3; i++)
+            table.insert("key" + i, "val" + i);
+        var values = table.getValuesAsPtrArray();
+        assertNotNull(values);
+        assertEquals(3, values.length);
+        for (int i = 0; i < 3; i++) {
+            String str = requireNonNull(Interop.getString(values[i]));
+            assertEquals(4, str.length());
+            assertTrue(str.startsWith("val"));
         }
     }
 

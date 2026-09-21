@@ -21,24 +21,19 @@ package org.gnome.glib;
 
 import org.javagi.base.Out;
 import org.javagi.base.Proxy;
-import org.javagi.gobject.types.Types;
+import org.javagi.operations.NativeOperations;
+import org.javagi.base.TypeReference;
 import org.javagi.interop.Interop;
 import org.javagi.interop.MemoryCleaner;
 import java.lang.foreign.*;
 import java.lang.invoke.MethodHandle;
-import java.util.AbstractMap;
-import java.util.AbstractSet;
-import java.util.Iterator;
-import java.util.Map;
-import java.util.Set;
-import java.util.function.Function;
+import java.util.*;
 
 import org.jspecify.annotations.NullMarked;
 import org.jspecify.annotations.Nullable;
 
 import static java.util.Objects.requireNonNull;
 import static org.javagi.base.TransferOwnership.*;
-import static org.javagi.interop.Interop.getAddress;
 import static java.lang.foreign.MemorySegment.NULL;
 
 /**
@@ -63,54 +58,101 @@ public class HashTable<K, V> extends AbstractMap<@Nullable K, @Nullable V> imple
     private final SegmentAllocator arena = Interop.mallocAllocator();
 
     // Used to construct a Java instance for a native object
-    private final @Nullable Function<MemorySegment, K> makeKey;
-    private final @Nullable Function<MemorySegment, V> makeValue;
+    private final NativeOperations<K> keyOperations;
+    private final NativeOperations<V> valueOperations;
 
     /**
      * Create a HashTable proxy instance for the provided memory address.
      *
-     * @param address   the memory address of the native object
-     * @param makeKey   a function that creates a K from a pointer
-     * @param makeValue a function that creates a V from a pointer
+     * @param address    the memory address of the native object
+     * @param keyClass   the class of the keys
+     * @param valueClass the class of the values
      */
-    public HashTable(MemorySegment address,
-                     @Nullable Function<MemorySegment, K> makeKey,
-                     @Nullable Function<MemorySegment, V> makeValue) {
+    public HashTable(MemorySegment address, Class<K> keyClass, Class<V> valueClass) {
+        this(address, NativeOperations.createFor(keyClass), NativeOperations.createFor(valueClass));
+    }
+
+    /**
+     * Create a new {@code GLib.List} wrapper.
+     *
+     * @param address      the memory address of the head element of the List
+     * @param keyTypeRef   the type of the keys
+     * @param valueTypeRef the type of the values
+     */
+    public HashTable(MemorySegment address, TypeReference<K> keyTypeRef, TypeReference<V> valueTypeRef) {
+        this(address, NativeOperations.createFor(keyTypeRef), NativeOperations.createFor(valueTypeRef));
+    }
+
+    /**
+     * Create a HashTable proxy instance for the provided memory address.
+     *
+     * @param address         the memory address of the native object
+     * @param keyOperations   operations on keys
+     * @param valueOperations operations on values
+     */
+    HashTable(MemorySegment address, NativeOperations<K> keyOperations, NativeOperations<V> valueOperations) {
         this.handle = address;
-        this.makeKey = makeKey;
-        this.makeValue = makeValue;
+        this.keyOperations = keyOperations;
+        this.valueOperations = valueOperations;
     }
 
     /**
      * Create a HashTable proxy instance for the provided memory address. The
-     * hashtable contains {@code MemorySegment} keys and values.
+     * hashtable contains {@code MemorySegment} keys and values. The generic
+     * type must be {@code HashTable<MemorySegment, MemorySegment}, otherwise
+     * a {@code ClassCastException} will be raised.
      *
      * @param address the memory address of the native object
      */
-    @SuppressWarnings("unchecked")
+    @SuppressWarnings("unchecked") // This should only ever be used for HashTable<MemorySegment, MemorySegment>
     public HashTable(MemorySegment address) {
-        this(address, k -> (K) k, v -> (V) v);
+        this(address, (Class<K>) MemorySegment.class, (Class<V>) MemorySegment.class);
     }
 
     /**
      * Construct a new HashTable using {@code g_hash_table_new}.
      *
-     * @param hashFunc     a function to create a hash value from a key
-     * @param keyEqualFunc a function to check two keys for equality
-     * @param makeKey      a function that creates a K from a pointer
-     * @param makeValue    a function that creates a V from a pointer
+     * @param keyClass   the class of the keys
+     * @param valueClass the class of the values
      */
-    public HashTable(@Nullable HashFunc hashFunc,
-                     @Nullable EqualFunc keyEqualFunc,
-                     Function<MemorySegment, K> makeKey,
-                     Function<MemorySegment, V> makeValue) {
-        this(constructNew(hashFunc, keyEqualFunc), makeKey, makeValue);
+    public HashTable(Class<K> keyClass, Class<V> valueClass) {
+        NativeOperations<K> keyOperations = NativeOperations.createFor(keyClass);
+        NativeOperations<V> valueOperations = NativeOperations.createFor(valueClass);
+        this(constructNew(keyOperations::hashCode, keyOperations::equals), keyOperations, valueOperations);
         MemoryCleaner.takeOwnership(this);
         MemoryCleaner.setBoxedType(this, HashTable.getType());
     }
 
-    private static MemorySegment constructNew(@Nullable HashFunc hashFunc,
-                                              @Nullable EqualFunc keyEqualFunc) {
+    /**
+     * Construct a new HashTable using {@code g_hash_table_new}.
+     *
+     * @param keyTypeRef   the type of the keys
+     * @param valueTypeRef the type of the values
+     */
+    public HashTable(TypeReference<K> keyTypeRef, TypeReference<V> valueTypeRef) {
+        NativeOperations<K> keyOperations = NativeOperations.createFor(keyTypeRef);
+        NativeOperations<V> valueOperations = NativeOperations.createFor(valueTypeRef);
+        this(constructNew(keyOperations::hashCode, keyOperations::equals), keyOperations, valueOperations);
+        MemoryCleaner.takeOwnership(this);
+        MemoryCleaner.setBoxedType(this, HashTable.getType());
+    }
+
+    /**
+     * Construct a new HashTable using {@code g_hash_table_new} and specify the
+     * functions for key hash and equality.
+     *
+     * @param hashFunc     a function to create a hash value from a key
+     * @param keyEqualFunc a function to check two keys for equality
+     * @param keyClass   the class of the keys
+     * @param valueClass the class of the values
+     */
+    public HashTable(@Nullable HashFunc hashFunc, @Nullable EqualFunc keyEqualFunc, Class<K> keyClass, Class<V> valueClass) {
+        this(constructNew(hashFunc, keyEqualFunc), keyClass, valueClass);
+        MemoryCleaner.takeOwnership(this);
+        MemoryCleaner.setBoxedType(this, HashTable.getType());
+    }
+
+    private static MemorySegment constructNew(@Nullable HashFunc hashFunc, @Nullable EqualFunc keyEqualFunc) {
         try {
             return (MemorySegment) MethodHandles.g_hash_table_new.invokeExact(
                     (MemorySegment) (hashFunc == null ? NULL : hashFunc.toCallback(Arena.global())),
@@ -177,10 +219,29 @@ public class HashTable<K, V> extends AbstractMap<@Nullable K, @Nullable V> imple
     }
 
     /**
+     * Looks up a key in a {@code GHashTable}. Note that this function cannot
+     * distinguish between a key that is not present and one which is present
+     * and has the value {@code null}. If you need this distinction, use
+     * {@link #lookupExtended}.
+     *
+     * @param key the key to look up
+     * @return the associated value, or {@code null} if the key is not found
+     */
+    @Override
+    @SuppressWarnings("unchecked") // ClassCastException is handled
+    public @Nullable V get(Object key) {
+        try {
+            return lookup((K) key);
+        } catch (ClassCastException e) {
+            return null;
+        }
+    }
+
+    /**
      * @inheritDoc
      */
     @Override
-    public V put(@Nullable K key, @Nullable V value) {
+    public @Nullable V put(@Nullable K key, @Nullable V value) {
         V prev = get(key);
         return replace_(key, value) ? null : prev;
     }
@@ -256,7 +317,7 @@ public class HashTable<K, V> extends AbstractMap<@Nullable K, @Nullable V> imple
         int _result;
         try {
             _result = (int) MethodHandles.g_hash_table_add.invokeExact(handle(),
-                    (MemorySegment) (key == null ? NULL : getAddress(key, arena)));
+                    (MemorySegment) (key == null ? NULL : keyOperations.write(key)));
         } catch (Throwable _err) {
             throw new AssertionError(_err);
         }
@@ -273,7 +334,7 @@ public class HashTable<K, V> extends AbstractMap<@Nullable K, @Nullable V> imple
         int _result;
         try {
             _result = (int) MethodHandles.g_hash_table_contains.invokeExact(handle(),
-                    (MemorySegment) (key == null ? NULL : getAddress(key, arena)));
+                    (MemorySegment) (key == null ? NULL : keyOperations.write(key)));
         } catch (Throwable _err) {
             throw new AssertionError(_err);
         }
@@ -316,8 +377,7 @@ public class HashTable<K, V> extends AbstractMap<@Nullable K, @Nullable V> imple
      *     for which {@code predicate} evaluates to {@code true}. If no pair with the
      *     requested property is found, {@code null} is returned.
      */
-    public V find(HRFunc predicate) {
-        requireNonNull(makeValue, "Value marshal was not setup");
+    public @Nullable V find(HRFunc predicate) {
         try (var _arena = Arena.ofConfined()) {
             MemorySegment _result;
             try {
@@ -327,7 +387,7 @@ public class HashTable<K, V> extends AbstractMap<@Nullable K, @Nullable V> imple
             } catch (Throwable _err) {
                 throw new AssertionError(_err);
             }
-            return makeValue.apply(_result);
+            return valueOperations.read(_result);
         }
     }
 
@@ -426,14 +486,13 @@ public class HashTable<K, V> extends AbstractMap<@Nullable K, @Nullable V> imple
      *     when done using the list.
      */
     public List<K> getKeys() {
-        requireNonNull(makeKey, "Key marshal was not setup");
         MemorySegment _result;
         try {
             _result = (MemorySegment) MethodHandles.g_hash_table_get_keys.invokeExact(handle());
         } catch (Throwable _err) {
             throw new AssertionError(_err);
         }
-        return new List<>(_result, Types.POINTER, makeKey, null, CONTAINER);
+        return new List<>(_result, keyOperations, CONTAINER);
     }
 
     /**
@@ -512,14 +571,13 @@ public class HashTable<K, V> extends AbstractMap<@Nullable K, @Nullable V> imple
      *     when done using the list.
      */
     public List<V> getValues() {
-        requireNonNull(makeValue, "Value marshal was not setup");
         MemorySegment _result;
         try {
             _result = (MemorySegment) MethodHandles.g_hash_table_get_values.invokeExact(handle());
         } catch (Throwable _err) {
             throw new AssertionError(_err);
         }
-        return new List<>(_result, Types.POINTER, makeValue, null, CONTAINER);
+        return new List<>(_result, valueOperations, CONTAINER);
     }
 
     /**
@@ -568,8 +626,8 @@ public class HashTable<K, V> extends AbstractMap<@Nullable K, @Nullable V> imple
         int _result;
         try {
             _result = (int) MethodHandles.g_hash_table_insert.invokeExact(handle(),
-                    (MemorySegment) (key == null ? NULL : getAddress(key, arena)),
-                    (MemorySegment) (value == null ? NULL : getAddress(value, arena)));
+                    (MemorySegment) (key == null ? NULL : keyOperations.write(key)),
+                    (MemorySegment) (value == null ? NULL : valueOperations.write(value)));
         } catch (Throwable _err) {
             throw new AssertionError(_err);
         }
@@ -586,15 +644,14 @@ public class HashTable<K, V> extends AbstractMap<@Nullable K, @Nullable V> imple
      * @return the associated value, or {@code null} if the key is not found
      */
     public @Nullable V lookup(@Nullable K key) {
-        requireNonNull(makeValue, "Value marshal was not setup");
         MemorySegment _result;
         try {
             _result = (MemorySegment) MethodHandles.g_hash_table_lookup.invokeExact(handle(),
-                    (MemorySegment) (key == null ? NULL : getAddress(key, arena)));
+                    (MemorySegment) (key == null ? NULL : keyOperations.write(key)));
         } catch (Throwable _err) {
             throw new AssertionError(_err);
         }
-        return makeValue.apply(_result);
+        return valueOperations.read(_result);
     }
 
     /**
@@ -615,25 +672,23 @@ public class HashTable<K, V> extends AbstractMap<@Nullable K, @Nullable V> imple
      */
     public boolean lookupExtended(@Nullable K lookupKey,
                                   @Nullable Out<K> origKey, @Nullable Out<V> value) {
-        requireNonNull(makeKey, "Key marshal was not setup");
-        requireNonNull(makeValue, "Value marshal was not setup");
         try (var _arena = Arena.ofConfined()) {
             MemorySegment _origKeyPointer = _arena.allocate(ValueLayout.ADDRESS);
             MemorySegment _valuePointer = _arena.allocate(ValueLayout.ADDRESS);
             int _result;
             try {
                 _result = (int) MethodHandles.g_hash_table_lookup_extended.invokeExact(handle(),
-                        (MemorySegment) (lookupKey == null ? NULL : getAddress(lookupKey, arena)),
+                        (MemorySegment) (lookupKey == null ? NULL : keyOperations.write(lookupKey)),
                         (MemorySegment) (origKey == null ? NULL : _origKeyPointer),
                         (MemorySegment) (value == null ? NULL : _valuePointer));
             } catch (Throwable _err) {
                 throw new AssertionError(_err);
             }
             if (origKey != null) {
-                origKey.set(makeKey.apply(_origKeyPointer.get(ValueLayout.ADDRESS, 0)));
+                origKey.set(keyOperations.read(_origKeyPointer.get(ValueLayout.ADDRESS, 0)));
             }
             if (value != null) {
-                value.set(makeValue.apply(_valuePointer.get(ValueLayout.ADDRESS, 0)));
+                value.set(valueOperations.read(_valuePointer.get(ValueLayout.ADDRESS, 0)));
             }
             return _result != 0;
         }
@@ -658,7 +713,7 @@ public class HashTable<K, V> extends AbstractMap<@Nullable K, @Nullable V> imple
         } catch (Throwable _err) {
             throw new AssertionError(_err);
         }
-        var _instance = new HashTable<>(_result, makeKey, makeValue);
+        var _instance = new HashTable<>(_result, keyOperations, valueOperations);
         MemoryCleaner.takeOwnership(_instance);
         MemoryCleaner.setBoxedType(_instance, HashTable.getType());
         return _instance;
@@ -699,7 +754,7 @@ public class HashTable<K, V> extends AbstractMap<@Nullable K, @Nullable V> imple
         int _result;
         try {
             _result = (int) MethodHandles.g_hash_table_remove.invokeExact(handle(),
-                    (MemorySegment) (key == null ? NULL : getAddress(key, arena)));
+                    (MemorySegment) (key == null ? NULL : keyOperations.write(key)));
         } catch (Throwable _err) {
             throw new AssertionError(_err);
         }
@@ -746,8 +801,8 @@ public class HashTable<K, V> extends AbstractMap<@Nullable K, @Nullable V> imple
         int _result;
         try {
             _result = (int) MethodHandles.g_hash_table_replace.invokeExact(handle(),
-                    (MemorySegment) (key == null ? NULL : getAddress(key, arena)),
-                    (MemorySegment) (value == null ? NULL : getAddress(value, arena)));
+                    (MemorySegment) (key == null ? NULL : keyOperations.write(key)),
+                    (MemorySegment) (value == null ? NULL : valueOperations.write(value)));
         } catch (Throwable _err) {
             throw new AssertionError(_err);
         }
@@ -783,7 +838,7 @@ public class HashTable<K, V> extends AbstractMap<@Nullable K, @Nullable V> imple
         int _result;
         try {
             _result = (int) MethodHandles.g_hash_table_steal.invokeExact(handle(),
-                    (MemorySegment) (key == null ? NULL : getAddress(key, arena)));
+                    (MemorySegment) (key == null ? NULL : keyOperations.write(key)));
         } catch (Throwable _err) {
             throw new AssertionError(_err);
         }
@@ -830,25 +885,23 @@ public class HashTable<K, V> extends AbstractMap<@Nullable K, @Nullable V> imple
      */
     public boolean stealExtended(@Nullable K lookupKey,
                                  @Nullable Out<K> stolenKey, @Nullable Out<V> stolenValue) {
-        requireNonNull(makeKey, "Key marshal was not setup");
-        requireNonNull(makeValue, "Value marshal was not setup");
         try (var _arena = Arena.ofConfined()) {
             MemorySegment _stolenKeyPointer = _arena.allocate(ValueLayout.ADDRESS);
             MemorySegment _stolenValuePointer = _arena.allocate(ValueLayout.ADDRESS);
             int _result;
             try {
                 _result = (int) MethodHandles.g_hash_table_steal_extended.invokeExact(handle(),
-                        (MemorySegment) (lookupKey == null ? NULL : getAddress(lookupKey, arena)),
+                        (MemorySegment) (lookupKey == null ? NULL : keyOperations.write(lookupKey)),
                         (MemorySegment) (stolenKey == null ? NULL : _stolenKeyPointer),
                         (MemorySegment) (stolenValue == null ? NULL : _stolenValuePointer));
             } catch (Throwable _err) {
                 throw new AssertionError(_err);
             }
             if (stolenKey != null) {
-                stolenKey.set(makeKey.apply(_stolenKeyPointer.get(ValueLayout.ADDRESS, 0)));
+                stolenKey.set(keyOperations.read(_stolenKeyPointer.get(ValueLayout.ADDRESS, 0)));
             }
             if (stolenValue != null) {
-                stolenValue.set(makeValue.apply(_stolenValuePointer.get(ValueLayout.ADDRESS, 0)));
+                stolenValue.set(valueOperations.read(_stolenValuePointer.get(ValueLayout.ADDRESS, 0)));
             }
             return _result != 0;
         }

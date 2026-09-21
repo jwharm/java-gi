@@ -19,9 +19,10 @@
 
 package org.javagi.glib;
 
+import org.gnome.gio.ApplicationFlags;
 import org.gnome.glib.*;
 import org.javagi.base.GErrorException;
-import org.javagi.interop.Interop;
+import org.javagi.base.TypeReference;
 import org.junit.jupiter.api.Test;
 
 import java.util.Set;
@@ -49,23 +50,16 @@ public class HashTableTest {
 
     @Test
     void testEnumHashTable() {
-        var table1 = new HashTable<>(
-                GLib::strHash,
-                GLib::strEqual,
-                Interop::getString,
-                ChecksumType::of);
+        var table1 = new HashTable<>(String.class, ChecksumType.class);
         table1.put("enum", ChecksumType.MD5);
         assertEquals(ChecksumType.MD5, table1.get("enum"));
     }
 
     @Test
     void testFlagsHashTable() {
-        var set = Set.of(IOFlags.IS_READABLE, IOFlags.IS_WRITABLE);
-        var table2 = new HashTable<>(
-                GLib::strHash,
-                GLib::strEqual,
-                Interop::getString,
-                IOFlags::of);
+        var set = Set.of(ApplicationFlags.HANDLES_OPEN, ApplicationFlags.HANDLES_COMMAND_LINE);
+        var table2 = new HashTable<>(new TypeReference<String>() {},
+                                     new TypeReference<Set<ApplicationFlags>>() {});
         table2.put("flags", set);
         assertEquals(set, table2.get("flags"));
     }

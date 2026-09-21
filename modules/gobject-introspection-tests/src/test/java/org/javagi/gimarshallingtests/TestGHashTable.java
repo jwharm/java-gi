@@ -19,10 +19,8 @@
 
 package org.javagi.gimarshallingtests;
 
-import org.gnome.glib.GLib;
 import org.gnome.glib.HashTable;
 import org.javagi.base.Out;
-import org.javagi.interop.Interop;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.condition.DisabledOnOs;
 
@@ -79,7 +77,7 @@ public class TestGHashTable {
 
     @Test
     void intNoneIn() {
-        HashTable<Integer, Integer> hashTable = new HashTable<>(null, null, pointer -> (int) pointer.address(), pointer -> (int) pointer.address());
+        HashTable<Integer, Integer> hashTable = new HashTable<>(int.class, int.class);
         hashTable.put(-1, 1);
         hashTable.put(0, 0);
         hashTable.put(1, -1);
@@ -89,7 +87,7 @@ public class TestGHashTable {
 
     @Test
     void utf8NoneIn() {
-        HashTable<String, String> hashTable = new HashTable<>(GLib::strHash, GLib::strEqual, Interop::getString, Interop::getString);
+        HashTable<String, String> hashTable = new HashTable<>(String.class, String.class);
         hashTable.put("-1", "1");
         hashTable.put("0", "0");
         hashTable.put("1", "-1");
@@ -99,7 +97,7 @@ public class TestGHashTable {
 
     @Test
     void utf8ContainerIn() {
-        HashTable<String, String> hashTable = new HashTable<>(GLib::strHash, GLib::strEqual, Interop::getString, Interop::getString);
+        HashTable<String, String> hashTable = new HashTable<>(String.class, String.class);
         hashTable.put("-1", "1");
         hashTable.put("0", "0");
         hashTable.put("1", "-1");
@@ -109,7 +107,7 @@ public class TestGHashTable {
 
     @Test
     void utf8FullIn() {
-        HashTable<String, String> hashTable = new HashTable<>(GLib::strHash, GLib::strEqual, Interop::getString, Interop::getString);
+        HashTable<String, String> hashTable = new HashTable<>(String.class, String.class);
         hashTable.put("-1", "1");
         hashTable.put("0", "0");
         hashTable.put("1", "-1");
@@ -119,7 +117,7 @@ public class TestGHashTable {
 
     @Test
     void doubleIn() {
-        HashTable<String, Double> hashTable = new HashTable<>(GLib::strHash, GLib::strEqual, Interop::getString, Interop::getDouble);
+        HashTable<String, Double> hashTable = new HashTable<>(String.class, double.class);
         hashTable.put("-1", -0.1);
         hashTable.put("0", 0.0);
         hashTable.put("1", 0.1);
@@ -129,7 +127,7 @@ public class TestGHashTable {
 
     @Test
     void floatIn() {
-        HashTable<String, Float> hashTable = new HashTable<>(GLib::strHash, GLib::strEqual, Interop::getString, Interop::getFloat);
+        HashTable<String, Float> hashTable = new HashTable<>(String.class, float.class);
         hashTable.put("-1", -0.1f);
         hashTable.put("0", 0.0f);
         hashTable.put("1", 0.1f);
@@ -139,7 +137,7 @@ public class TestGHashTable {
 
     @Test @DisabledOnOs(WINDOWS)
     void int64In() {
-        HashTable<String, Long> hashTable = new HashTable<>(GLib::strHash, GLib::strEqual, Interop::getString, Interop::getLong);
+        HashTable<String, Long> hashTable = new HashTable<>(String.class, long.class);
         hashTable.put("-1", -1L);
         hashTable.put("0", 0L);
         hashTable.put("1", 1L);
@@ -149,7 +147,7 @@ public class TestGHashTable {
 
     @Test @DisabledOnOs(WINDOWS)
     void uint64In() {
-        HashTable<String, Long> hashTable = new HashTable<>(GLib::strHash, GLib::strEqual, Interop::getString, Interop::getLong);
+        HashTable<String, Long> hashTable = new HashTable<>(String.class, long.class);
         hashTable.put("-1", 0x100000000L);
         hashTable.put("0", 0L);
         hashTable.put("1", 1L);
@@ -216,7 +214,7 @@ public class TestGHashTable {
 
     @Test
     void utf8NoneInout() {
-        HashTable<String, String> hashTable = new HashTable<>(GLib::strHash, GLib::strEqual, Interop::getString, Interop::getString);
+        HashTable<String, String> hashTable = new HashTable<>(String.class, String.class);
         hashTable.put("-1", "1");
         hashTable.put("0", "0");
         hashTable.put("1", "-1");
@@ -224,6 +222,7 @@ public class TestGHashTable {
         var v = new Out<>(hashTable);
         ghashtableUtf8NoneInout(v);
         hashTable = v.get();
+        assertNotNull(hashTable);
         assertEquals(3, hashTable.size());
         assertEquals("1", hashTable.get("-1"));
         assertEquals("0", hashTable.get("0"));
@@ -232,7 +231,7 @@ public class TestGHashTable {
 
     @Test
     void utf8ContainerInout() {
-        HashTable<String, String> hashTable = new HashTable<>(GLib::strHash, GLib::strEqual, Interop::getString, Interop::getString);
+        HashTable<String, String> hashTable = new HashTable<>(String.class, String.class);
         hashTable.put("-1", "1");
         hashTable.put("0", "0");
         hashTable.put("1", "-1");
@@ -240,6 +239,7 @@ public class TestGHashTable {
         var v = new Out<>(hashTable);
         ghashtableUtf8ContainerInout(v);
         hashTable = v.get();
+        assertNotNull(hashTable);
         assertEquals(3, hashTable.size());
         assertEquals("1", hashTable.get("-1"));
         assertEquals("0", hashTable.get("0"));
@@ -248,7 +248,7 @@ public class TestGHashTable {
 
     @Test
     void utf8FullInout() {
-        HashTable<String, String> hashTable = new HashTable<>(GLib::strHash, GLib::strEqual, Interop::getString, Interop::getString);
+        HashTable<String, String> hashTable = new HashTable<>(String.class, String.class);
         hashTable.put("-1", "1");
         hashTable.put("0", "0");
         hashTable.put("1", "-1");
@@ -256,6 +256,7 @@ public class TestGHashTable {
         var v = new Out<>(hashTable);
         ghashtableUtf8FullInout(v);
         hashTable = v.get();
+        assertNotNull(hashTable);
         assertEquals(3, hashTable.size());
         assertEquals("1", hashTable.get("-1"));
         assertEquals("0", hashTable.get("0"));

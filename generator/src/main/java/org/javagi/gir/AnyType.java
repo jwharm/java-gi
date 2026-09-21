@@ -39,4 +39,8 @@ public sealed interface AnyType extends Node permits Type, Array {
     default boolean isVoid() {
         return "void".equals(cType());
     }
+
+    default boolean isGeneric() {
+        return this instanceof Type t && !t.anyTypes().isEmpty();
+    }
 }

@@ -28,7 +28,6 @@ import org.gnome.glib.GLib;
 import org.gnome.glib.HashTable;
 import org.gnome.glib.MainLoop;
 import org.javagi.base.GErrorException;
-import org.javagi.interop.Interop;
 import org.junit.jupiter.api.Test;
 
 import java.util.concurrent.atomic.AtomicBoolean;
@@ -267,12 +266,7 @@ public class TestCallback {
     @Test
     void hashTable() {
         var hasBeenCalled = new AtomicBoolean(false);
-        HashTable<String, Integer> hashtable = new HashTable<>(
-                GLib::strHash,
-                GLib::strEqual,
-                Interop::getString,
-                segment -> (int) segment.address()
-        );
+        HashTable<String, Integer> hashtable = new HashTable<>(String.class, int.class);
         hashtable.put("a", 1);
         hashtable.put("b", 2);
         hashtable.put("c", 3);

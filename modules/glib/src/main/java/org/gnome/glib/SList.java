@@ -22,6 +22,8 @@ package org.gnome.glib;
 import org.javagi.base.TransferOwnership;
 import org.javagi.base.Proxy;
 import org.javagi.base.ProxyInstance;
+import org.javagi.operations.NativeOperations;
+import org.javagi.base.TypeReference;
 import org.javagi.interop.Interop;
 import org.jspecify.annotations.NullMarked;
 import org.jspecify.annotations.Nullable;
@@ -33,11 +35,8 @@ import java.lang.ref.Cleaner;
 import java.util.AbstractSequentialList;
 import java.util.ListIterator;
 import java.util.NoSuchElementException;
-import java.util.function.Consumer;
-import java.util.function.Function;
 
 import static org.javagi.base.TransferOwnership.*;
-import static org.javagi.interop.Interop.getAddress;
 
 /**
  * Java wrapper for <a href="https://docs.gtk.org/glib/struct.SList.html">GLib.SList</a>
@@ -60,17 +59,7 @@ public class SList<E> extends AbstractSequentialList<@Nullable E> implements Pro
     // Used to dispose the list and, optionally, its items
     private static final Cleaner CLEANER = Cleaner.create();
 
-    // This allocator is used to allocate memory for native Strings
-    private final SegmentAllocator alloc = Interop.mallocAllocator();
-
-    // The GType of the elements
-    private final Type type;
-
-    // Used to construct a Java instance for a native object
-    private final Function<@Nullable MemorySegment, E> make;
-
-    // Used to free a removed object
-    private @Nullable final Consumer<E> free;
+    private final NativeOperations<E> operations;
 
     // The current head of the SList. It is a mutable field, because add/remove
     // operations on an SList can change/remove the head
@@ -80,59 +69,49 @@ public class SList<E> extends AbstractSequentialList<@Nullable E> implements Pro
     private final Finalizer<E> finalizer;
 
     /**
-     * Create a new {@code GLib.SList} wrapper.
-     *
-     * @param address   the memory address of the head element of the SList
-     * @param type      gtype of the list elements
-     * @param make      a function to construct element instances
-     * @param free      a function to free element instances. If
-     *                  {@code ownership} is "none" or "container", this can
-     *                  safely be set to {@code null}.
-     * @param ownership whether to free memory automatically
-     */
-    public SList(@Nullable MemorySegment address,
-                 Type type,
-                 Function<@Nullable MemorySegment, E> make,
-                 @Nullable Consumer<E> free,
-                 TransferOwnership ownership) {
-        this.head = address == null || MemorySegment.NULL.equals(address) ? null : new SListNode(address);
-        this.type = type;
-        this.make = make;
-        this.free = free;
-        this.finalizer = new Finalizer<>(address, type, make, free, ownership);
-        CLEANER.register(this, finalizer);
-    }
-
-    /**
      * Create a wrapper for a new, empty {@code GLib.SList}.
      *
-     * @param type      gtype of the list elements
-     * @param make      a function to construct element instances
-     * @param free      a function to free element instances. If
-     *                  {@code ownership} is "none" or "container", this can
-     *                  safely be set to {@code null}.
+     * @param cls       the (Java) class of the list elements
      * @param ownership whether to free memory automatically
      */
-    public SList(Type type,
-                 Function<@Nullable MemorySegment, E> make,
-                 @Nullable Consumer<E> free,
-                 TransferOwnership ownership) {
-        this(MemorySegment.NULL, type, make, free, ownership);
+    public SList(Class<E> cls, TransferOwnership ownership) {
+        this(MemorySegment.NULL, cls, ownership);
     }
 
     /**
      * Create a new {@code GLib.SList} wrapper.
      *
      * @param address   the memory address of the head element of the SList
-     * @param type      gtype of the list elements
-     * @param make      a function to construct element instances
+     * @param cls       the (Java) class of the list elements
      * @param ownership whether to free memory automatically
      */
-    public SList(@Nullable MemorySegment address,
-                 Type type,
-                 Function<@Nullable MemorySegment, E> make,
-                 TransferOwnership ownership) {
-        this(address, type, make, null, ownership);
+    public SList(@Nullable MemorySegment address, Class<E> cls, TransferOwnership ownership) {
+        this(address, NativeOperations.createFor(cls), ownership);
+    }
+
+    /**
+     * Create a new {@code GLib.SList} wrapper.
+     *
+     * @param address   the memory address of the head element of the SList
+     * @param typeRef   the (Java) type of the list elements
+     * @param ownership whether to free memory automatically
+     */
+    public SList(@Nullable MemorySegment address, TypeReference<E> typeRef, TransferOwnership ownership) {
+        this(address, NativeOperations.createFor(typeRef), ownership);
+    }
+
+    /**
+     * Create a new {@code GLib.SList} wrapper.
+     *
+     * @param address    the memory address of the head element of the SList
+     * @param operations operations on list values
+     * @param ownership  ownership status on the list and its values
+     */
+    SList(@Nullable MemorySegment address, NativeOperations<E> operations, TransferOwnership ownership) {
+        this.head = address == null || MemorySegment.NULL.equals(address) ? null : new SListNode(address);
+        this.operations = operations;
+        this.finalizer = new Finalizer<>(address, operations, ownership);
+        CLEANER.register(this, finalizer);
     }
 
     /**
@@ -190,8 +169,9 @@ public class SList<E> extends AbstractSequentialList<@Nullable E> implements Pro
                 prev = last;
                 last = peek();
                 index++;
-                var address = last == null ? null : last.readData();
-                return address == null ? null : make.apply(address);
+                if (last == null)
+                    throw new IllegalStateException();
+                return operations.read(last.readData());
             }
 
             @Override
@@ -237,7 +217,7 @@ public class SList<E> extends AbstractSequentialList<@Nullable E> implements Pro
                 index--;
 
                 if (finalizer.ownership == FULL || finalizer.ownership == VALUES)
-                    List.freeElement(type, data, make, free);
+                    operations.free(data);
             }
 
             @Override
@@ -246,18 +226,18 @@ public class SList<E> extends AbstractSequentialList<@Nullable E> implements Pro
                     throw new IllegalStateException();
 
                 if (finalizer.ownership == FULL || finalizer.ownership == VALUES)
-                    List.freeElement(type, last.readData(), make, free);
+                    operations.free(last.readData());
 
-                last.writeData(getAddress(e, alloc));
+                last.writeData(operations.write(e));
             }
 
             @Override
             public void add(E e) {
                 var next = peek();
                 if (index <= 0)
-                    head = SListNode.insertBefore(head, next, getAddress(e, alloc));
+                    head = SListNode.insertBefore(head, next, operations.write(e));
                 else {
-                    prev = SListNode.insertBefore(last, next, getAddress(e, alloc));
+                    prev = SListNode.insertBefore(last, next, operations.write(e));
                     if (prev == null)
                         throw new IllegalStateException();
                     last = prev.readNext();
@@ -489,20 +469,12 @@ public class SList<E> extends AbstractSequentialList<@Nullable E> implements Pro
     private static final class Finalizer<E> implements Runnable {
 
         private final @Nullable MemorySegment address;
-        private final Type type;
-        private final Function<@Nullable MemorySegment, E> make;
-        private final @Nullable Consumer<E> free;
+        private final NativeOperations<E> operations;
         private TransferOwnership ownership;
 
-        public Finalizer(@Nullable MemorySegment address,
-                         Type type,
-                         Function<@Nullable MemorySegment, E> make,
-                         @Nullable Consumer<E> free,
-                         TransferOwnership ownership) {
+        public Finalizer(@Nullable MemorySegment address, NativeOperations<E> operations, TransferOwnership ownership) {
             this.address = address;
-            this.type = type;
-            this.make = make;
-            this.free = free;
+            this.operations = operations;
             this.ownership = ownership;
         }
 
@@ -516,7 +488,7 @@ public class SList<E> extends AbstractSequentialList<@Nullable E> implements Pro
                 if (ownership == FULL || ownership == VALUES) {
                     var node = new SListNode(address);
                     do {
-                        List.freeElement(type, node.readData(), make, free);
+                        operations.free(node.readData());
                         node = node.readNext();
                     } while (node != null);
                 }
