@@ -1,0 +1,15 @@
+// Generic types for ListModels
+
+// The generic type should be "GtkSource.CompletionProposal", but that's an interface
+CompletionContext java-gi-generic-actual="GObject.Object"
+    .list_providers.*#return-value.*#type java-gi-generic-actual="GtkSource.CompletionProvider"
+    .get_proposals_for_provider.*#return-value.*#type java-gi-generic-actual="GtkSource.CompletionProposal"
+    .set_proposals_for_provider.results.*#type java-gi-generic-actual="GtkSource.CompletionProposal"
+    .provider-model-changed.model.*#type java-gi-generic-actual="GtkSource.CompletionProvider"
+
+CompletionProvider
+    .populate_finish.*#return-value.*#type java-gi-generic-actual="GtkSource.CompletionProvider"
+    .refilter.model.*#type java-gi-generic-actual="GtkSource.CompletionProposal"
+
+SnippetManager
+    .list_{all,matching}.*#return-value.*#type java-gi-generic-actual="GtkSource.Snippet"

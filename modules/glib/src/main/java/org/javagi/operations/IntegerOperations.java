@@ -19,14 +19,11 @@
 
 package org.javagi.operations;
 
-import org.gnome.glib.GLib;
 import org.jspecify.annotations.Nullable;
 
 import java.lang.foreign.MemorySegment;
 
 import static java.lang.foreign.MemorySegment.NULL;
-import static java.lang.foreign.ValueLayout.JAVA_INT;
-import static java.util.Objects.requireNonNull;
 
 public class IntegerOperations implements NativeOperations<Integer> {
     final static IntegerOperations INSTANCE = new IntegerOperations();
@@ -40,12 +37,9 @@ public class IntegerOperations implements NativeOperations<Integer> {
     }
 
     public MemorySegment copy(MemorySegment address) {
-        MemorySegment mem = requireNonNull(GLib.malloc(JAVA_INT.byteSize()));
-        mem.set(JAVA_INT, 0, read(address));
-        return mem;
+        return address;
     }
 
     public void free(@Nullable MemorySegment address) {
-        GLib.free(address);
     }
 }

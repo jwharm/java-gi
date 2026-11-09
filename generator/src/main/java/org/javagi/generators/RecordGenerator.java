@@ -66,9 +66,12 @@ public class RecordGenerator extends RegisteredTypeGenerator {
 
         builder.addModifiers(Modifier.PUBLIC);
 
-        if (rec.generic()
-                || (outerClass instanceof Class c && c.generic()))
+        if (outerClass instanceof Class c && c.generic() == 1)
+            builder.addTypeVariable(ClassNames.GENERIC_T_GOBJECT);
+        else if (rec.generic() > 0)
             builder.addTypeVariable(ClassNames.GENERIC_T);
+        if (rec.generic() == 2)
+            builder.addTypeVariable(ClassNames.GENERIC_U);
 
         /*
          * TypeClass and TypeInterface records are generated as Java inner
@@ -144,10 +147,22 @@ public class RecordGenerator extends RegisteredTypeGenerator {
         if (rec.toStringTarget() != null)
             builder.addMethod(toStringRedirect());
 
+        if (rec.generic() > 0) {
+            builder.addField(operationsTField())
+                   .addMethod(operationsTMethod());
+            if (rec.generic() == 2)
+                builder.addField(operationsUField())
+                       .addMethod(operationsUMethod());
+            builder.addMethod(operationsConstructor())
+                   .addMethod(classOperationsConstructor())
+                   .addMethod(typeReferenceOperationsConstructor());
+        }
+
         return builder.build();
     }
 
     private void generateField(Field f) {
+        if (f.skipJava()) return;
         if (f.isDisguised()) return;
         if (f.bits() != -1) return;
         FieldGenerator generator = new FieldGenerator(f);
@@ -171,28 +186,36 @@ public class RecordGenerator extends RegisteredTypeGenerator {
         /*
          * For vfunc callbacks (in GObject type classes), generate an override
          * method with java.lang.reflect.Method parameter.
-         *
-         * Check for "cb.parameters() != null" because some callbacks are
-         * incompletely specified in the gir data. Example: Gio FileIface
-         * callback field "_query_settable_attributes_async"
          */
-        else if (outerClass != null && cb.parameters() != null) {
-            builder.addField(FieldSpec.builder(
-                            nullable(java.lang.reflect.Method.class), "_" + generator.getName() + "Method",
-                            Modifier.PRIVATE)
-                    .build());
-            builder.addMethod(generator.generateOverrideMethod());
-            builder.addMethod(new ClosureGenerator(cb).generateUpcallMethod(
-                    "_" + generator.getName() + "Method",
-                    generator.getName() + "Upcall",
-                    "this._" + generator.getName() + "Method.invoke",
-                    false));
-            if (cb.hasLong())
+        else if (outerClass != null) {
+            /*
+             * Check for "cb.parameters() != null" because some callbacks are
+             * incompletely specified in the gir data. Example: Gio FileIface
+             * callback field "_query_settable_attributes_async"
+             *
+             * Also check if this method is actually overridable:
+             * virtual-methods in interfaces are only generated in Java when
+             * there's a method too. It doesn't make sense to generate all the
+             * overriding code when the method itself isn't there anyway.
+             */
+            if (cb.parameters() != null && overridable(f)) {
+                builder.addField(FieldSpec.builder(
+                                nullable(java.lang.reflect.Method.class), "_" + generator.getName() + "Method",
+                                Modifier.PRIVATE)
+                            .build());
+                builder.addMethod(generator.generateOverrideMethod());
                 builder.addMethod(new ClosureGenerator(cb).generateUpcallMethod(
                         "_" + generator.getName() + "Method",
-                        generator.getName() + "Upcall_w64",
+                        generator.getName() + "Upcall",
                         "this._" + generator.getName() + "Method.invoke",
-                        true));
+                        false));
+                if (cb.hasLong())
+                    builder.addMethod(new ClosureGenerator(cb).generateUpcallMethod(
+                            "_" + generator.getName() + "Method",
+                            generator.getName() + "Upcall_w64",
+                            "this._" + generator.getName() + "Method.invoke",
+                            true));
+            }
         }
 
         // For other callback fields, generate a functional interface.
@@ -214,18 +237,54 @@ public class RecordGenerator extends RegisteredTypeGenerator {
             builder.addMethod(generator.generateWriteMethod());
     }
 
+    private boolean overridable(Field f) {
+        if (outerClass instanceof Interface i) {
+            return i.methods().stream().anyMatch(vm -> vm.name().equals(f.name()));
+        } else {
+            return true;
+        }
+    }
+
     private MethodSpec constructor(boolean arenaParameter) {
         var spec = MethodSpec.constructorBuilder()
                 .addJavadoc("Allocate a new $1T.\n", rec.typeName())
                 .addModifiers(Modifier.PUBLIC);
 
-        if (arenaParameter)
-            spec.addJavadoc("\n@param arena to control the memory allocation scope\n")
-                .addParameter(Arena.class, "arena")
-                .addStatement("super(arena.allocate(getMemoryLayout()))");
-        else
-            spec.addJavadoc("The memory is allocated with {@link $T#ofAuto}.\n", Arena.class)
-                .addStatement("super($T.ofAuto().allocate(getMemoryLayout()))", Arena.class);
+        // Generic type
+        if (rec.generic() > 0) {
+            spec.addParameter(
+                    ParameterizedTypeName.get(ClassNames.NATIVE_OPERATIONS, ClassNames.GENERIC_T),
+                    "_operationsT");
+            if (rec.generic() == 2)
+                spec.addParameter(
+                        ParameterizedTypeName.get(ClassNames.NATIVE_OPERATIONS, ClassNames.GENERIC_U),
+                        "_operationsU");
+
+            if (arenaParameter) {
+                spec.addJavadoc("\n@param arena to control the memory allocation scope\n")
+                        .addParameter(Arena.class, "arena");
+                if (rec.generic() == 1)
+                    spec.addStatement("this(_operationsT, arena.allocate(getMemoryLayout()))");
+                else
+                    spec.addStatement("this(_operationsT, _operationsU, arena.allocate(getMemoryLayout()))");
+            } else {
+                spec.addJavadoc("The memory is allocated with {@link $T#ofAuto}.\n", Arena.class);
+                if (rec.generic() == 1)
+                    spec.addStatement("this(_operationsT, $T.ofAuto().allocate(getMemoryLayout()))", Arena.class);
+                else
+                    spec.addStatement("this(_operationsT, _operationsU, $T.ofAuto().allocate(getMemoryLayout()))", Arena.class);
+            }
+        }
+        // Not generic type
+        else {
+            if (arenaParameter)
+                spec.addJavadoc("\n@param arena to control the memory allocation scope\n")
+                        .addParameter(Arena.class, "arena")
+                        .addStatement("super(arena.allocate(getMemoryLayout()))");
+            else
+                spec.addJavadoc("The memory is allocated with {@link $T#ofAuto}.\n", Arena.class)
+                        .addStatement("super($T.ofAuto().allocate(getMemoryLayout()))", Arena.class);
+        }
 
         return spec.build();
     }
@@ -233,6 +292,7 @@ public class RecordGenerator extends RegisteredTypeGenerator {
     private Stream<Field> streamAccessibleFields() {
         return fields.stream()
                 .filter(not(Field::isDisguised))
+                .filter(not(Node::skipJava))
                 .filter(f -> f.bits() == -1);
     }
 
@@ -257,14 +317,30 @@ public class RecordGenerator extends RegisteredTypeGenerator {
                         toJavaIdentifier(f.name()))
         );
 
-        // Allocate the new instance
-        if (arenaParameter)
-            spec.addJavadoc("@param arena to control the memory allocation scope\n")
-                .addParameter(Arena.class, "arena")
-                .addStatement("this(arena)");
+        // Parameters for generic operations
+        if (rec.generic() > 0) {
+            spec.addParameter(
+                    ParameterizedTypeName.get(ClassNames.NATIVE_OPERATIONS, ClassNames.GENERIC_T),
+                    "_operationsT");
+            if (rec.generic() == 2)
+                spec.addParameter(
+                        ParameterizedTypeName.get(ClassNames.NATIVE_OPERATIONS, ClassNames.GENERIC_U),
+                        "_operationsU");
+        }
+
+        if (!arenaParameter)
+            spec.addStatement("$1T arena = $1T.ofAuto()", Arena.class);
         else
-            spec.addStatement("$1T arena = $1T.ofAuto()", Arena.class)
-                .addStatement("this(arena)");
+            spec.addJavadoc("@param arena to control the memory allocation scope\n")
+                .addParameter(Arena.class, "arena");
+
+        // Allocate the new instance
+        if (rec.generic() == 0)
+            spec.addStatement("this(arena)");
+        else if (rec.generic() == 1)
+            spec.addStatement("this(_operationsT, arena)");
+        else
+            spec.addStatement("this(_operationsT, _operationsU, arena)");
 
         // Copy the parameter values into the instance fields
         streamAccessibleFields().forEach(f -> {

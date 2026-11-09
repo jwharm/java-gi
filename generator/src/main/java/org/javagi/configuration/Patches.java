@@ -33,6 +33,7 @@ public class Patches {
             new FreetypePatch(),
             new GLibPatch(),
             new GObjectPatch(),
+            new GioPatch(),
             new GstPatch(),
             new GdkPatch(),
             new GtkPatch(),

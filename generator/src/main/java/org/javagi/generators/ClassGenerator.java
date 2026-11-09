@@ -54,12 +54,12 @@ public class ClassGenerator extends RegisteredTypeGenerator {
         builder.addModifiers(Modifier.PUBLIC);
         if (cls.abstract_()) builder.addModifiers(Modifier.ABSTRACT);
         if (cls.final_()) builder.addModifiers(Modifier.FINAL);
-        if (cls.generic()) builder.addTypeVariable(ClassNames.GENERIC_T);
+        if (cls.generic() > 0) builder.addTypeVariable(ClassNames.GENERIC_T_GOBJECT);
         TypeName actualGeneric = genericActualTypeName();
 
         Class parentClass = cls.parentClass();
         if (parentClass != null)
-            builder.superclass(parentClass.generic()
+            builder.superclass(parentClass.generic() > 0
                     ? ParameterizedTypeName.get(parentClass.typeName(),
                     actualGeneric)
                     : parentClass.typeName());
@@ -70,7 +70,7 @@ public class ClassGenerator extends RegisteredTypeGenerator {
         // For generic interfaces, add "<GObject>" generic type.
         for (var impl : cls.implements_())
             if (impl.lookup() instanceof Interface iface)
-                builder.addSuperinterface(iface.generic()
+                builder.addSuperinterface(iface.generic() > 0
                         ? ParameterizedTypeName.get(iface.typeName(), actualGeneric)
                         : iface.typeName());
 
@@ -143,13 +143,28 @@ public class ClassGenerator extends RegisteredTypeGenerator {
         if (hasNativeHandles())
             builder.addType(nativeHandlesClass());
 
+        if (cls.generic() > 0)
+            builder.addField(operationsTField())
+                   .addMethod(operationsTMethod())
+                   .addMethod(operationsConstructor())
+                   .addMethod(classOperationsConstructor())
+                   .addMethod(typeReferenceOperationsConstructor());
+
+        if (cls.genericActual() != null) {
+            builder.addMethod(MethodSpec.methodBuilder("getNativeOperationsT")
+                    .addModifiers(Modifier.PUBLIC)
+                    .returns(ParameterizedTypeName.get(ClassNames.NATIVE_OPERATIONS, actualGeneric))
+                    .addStatement("return new $T()", ClassNames.G_OBJECT_OPERATIONS)
+                    .build());
+        }
+
         return builder.build();
     }
 
     private TypeName genericActualTypeName() {
         var actualGeneric = cls.genericActual();
         return actualGeneric == null
-                ? ClassNames.GENERIC_T
+                ? ClassNames.GENERIC_T_GOBJECT
                 : actualGeneric.typeName();
     }
 
@@ -174,42 +189,23 @@ public class ClassGenerator extends RegisteredTypeGenerator {
                 .build();
     }
 
-    @Override
-    protected MethodSpec memoryAddressConstructor() {
-        var spec = MethodSpec.constructorBuilder()
-                .addModifiers(Modifier.PUBLIC)
-                .addJavadoc("""
-                    Create a $L instance for the provided memory address.
-                    
-                    @param address the memory address of the native object
-                    """, name())
-                .addParameter(MemorySegment.class, "address")
-                .addStatement("super($T.reinterpret(address, getMemoryLayout().byteSize()))",
-                        ClassNames.INTEROP);
-
-        /*
-         * Register a free-function for this class. If the class has a method
-         * named unref(), use that one. If not, the MemoryCleaner will fallback
-         * to g_free().
-         */
-        if (! cls.isInstanceOf("GObject", "Object")) {
-            var m = cls.unrefFunc();
-            if (m != null)
-                spec.addStatement("$T.setFreeFunc(this, $S)",
-                        ClassNames.MEMORY_CLEANER,
-                        m.callableAttrs().cIdentifier());
-        }
-        return spec.build();
-    }
-
     private MethodSpec gobjectConstructor() {
-        return MethodSpec.constructorBuilder()
+        var builder = MethodSpec.constructorBuilder()
                 .addJavadoc("Create a new $1L.", name())
                 .addModifiers(Modifier.PUBLIC)
-                .addStatement("super($T.NULL)", MemorySegment.class)
-                .addStatement("$1T.newGObject(this, $2T.getType(this.getClass()), getMemoryLayout().byteSize(), (Object[]) null)",
-                        ClassNames.INSTANCE_CACHE, ClassNames.TYPE_CACHE)
-                .build();
+                .addStatement("super($T.NULL)", MemorySegment.class);
+
+        if (cls.generic() > 0) {
+            builder.addParameter(
+                    ParameterizedTypeName.get(ClassNames.NATIVE_OPERATIONS, ClassNames.GENERIC_T),
+                    "_operationsT");
+            builder.addStatement("this._operationsT = _operationsT");
+        }
+
+        builder.addStatement(
+                "$1T.newGObject(this, $2T.getType(this.getClass()), getMemoryLayout().byteSize(), (Object[]) null)",
+                ClassNames.INSTANCE_CACHE, ClassNames.TYPE_CACHE);
+        return builder.build();
     }
 
     private MethodSpec spliceCollectionWrapper(TypeName actualGeneric) {

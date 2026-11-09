@@ -19,6 +19,7 @@
 
 package org.javagi.operations;
 
+import org.gnome.glib.GLib;
 import org.gnome.glib.Type;
 import org.gnome.gobject.GObject;
 import org.javagi.base.Filename;
@@ -27,32 +28,42 @@ import org.javagi.gobject.annotations.Flags;
 import org.javagi.base.TypeReference;
 import org.jspecify.annotations.Nullable;
 
+import java.lang.foreign.Arena;
 import java.lang.foreign.MemorySegment;
 import java.lang.reflect.ParameterizedType;
 import java.util.Objects;
 import java.util.Set;
 
+import static java.lang.foreign.MemorySegment.NULL;
+import static java.lang.foreign.ValueLayout.ADDRESS;
+import static java.util.Objects.requireNonNull;
+
 /// This interface defines operations to perform on a datatype that Java-GI can
 /// marshal between Java and native code:
 ///
 /// - [read] a Java object from native memory
-/// - [write] a Java object to native memory
+/// - [write] a Java object to native memory (increasing the reference count)
 /// - [copy] the native memory (or increase reference count) for a Java object
 /// - [free] the native memory (or decrease reference count) for a Java object
 ///
 /// @param <A> The Java class of the datatype
 public interface NativeOperations<A> {
+
+    /** Read a Java object from native memory */
     @Nullable A read(@Nullable MemorySegment address);
+
+    /// Write a Java object to native memory (increasing the reference count)
     MemorySegment write(@Nullable A value);
+
+    /// Copy the native memory (or increase reference count) for a Java object
     MemorySegment copy(MemorySegment address);
+
+    /// Free the native memory (or decrease reference count) for a Java object
     void free(@Nullable MemorySegment address);
 
+    /// Read a Java object from native memory and return its hashcode
     default int hashCode(@Nullable MemorySegment address) {
         return Objects.hash(read(address));
-    }
-
-    default boolean equals(@Nullable MemorySegment address1, @Nullable MemorySegment address2) {
-        return Objects.equals(read(address1), read(address2));
     }
 
     /// Create a NativeOperations instance for the requested type.
@@ -119,5 +130,45 @@ public interface NativeOperations<A> {
             case null, default ->
                     throw new IllegalArgumentException("Unsupported type: " + type.getTypeName());
         };
+    }
+
+    /// Read an array of Java objects from native memory
+    default @Nullable A @Nullable [] readArray(@Nullable MemorySegment address, int length) {
+        if (address == null || NULL.equals(address))
+            return null;
+        MemorySegment in = address.reinterpret(ADDRESS.byteSize() * length);
+        @SuppressWarnings("unchecked") // We only put elements of type A in the array
+        var array = (@Nullable A[]) new Object[length];
+        for (int i = 0; i < length; i++)
+            array[i] = read(in.get(ADDRESS, i));
+        return array;
+    }
+
+    /// Write an array of Java objects to native memory (increasing the reference count)
+    default MemorySegment writeArray(@Nullable A @Nullable[] values) {
+        if (values == null)
+            return MemorySegment.NULL;
+        MemorySegment out = requireNonNull(GLib.malloc0(ADDRESS.byteSize() * (values.length + 1)));
+        for (int i = 0; i < values.length; i++)
+            out.set(ADDRESS, i, write(values[i]));
+        return out;
+    }
+
+    /// Copy a native memory array (or increase reference count of all array
+    /// elements)
+    default MemorySegment copyArray(MemorySegment address, int length, Arena arena) {
+        MemorySegment in = address.reinterpret(ADDRESS.byteSize() * length);
+        MemorySegment out = arena.allocate(in.byteSize() + ADDRESS.byteSize());
+        for (int i = 0; i < length; i++)
+            out.set(ADDRESS, i, copy(in.get(ADDRESS, i)));
+        return out;
+    }
+
+    /// Free all elements (or decrease reference count of all elements) of a
+    /// native memory array
+    default void freeArray(MemorySegment address, int length) {
+        MemorySegment in = address.reinterpret(ADDRESS.byteSize() * length);
+        for (int i = 0; i < length; i++)
+            free(in.get(ADDRESS, i));
     }
 }

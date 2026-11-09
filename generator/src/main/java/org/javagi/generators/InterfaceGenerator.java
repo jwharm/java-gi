@@ -19,6 +19,7 @@
 
 package org.javagi.generators;
 
+import org.javagi.javapoet.MethodSpec;
 import org.javagi.javapoet.ParameterizedTypeName;
 import org.javagi.javapoet.TypeSpec;
 import org.javagi.configuration.ClassNames;
@@ -55,18 +56,21 @@ public class InterfaceGenerator extends RegisteredTypeGenerator {
         // For generic interfaces, add "<GObject>" generic type.
         for (var prereq : inf.prerequisites())
             if (prereq.lookup() instanceof Interface iface)
-                builder.addSuperinterface(iface.generic()
-                        ? ParameterizedTypeName.get(iface.typeName(),
-                                                ClassNames.GENERIC_T)
+                builder.addSuperinterface(iface.generic() > 0
+                        ? ParameterizedTypeName.get(iface.typeName(), ClassNames.GENERIC_T_GOBJECT)
                         : iface.typeName());
 
         if (inf.listInterface())
             builder.addSuperinterface(
-                    ParameterizedTypeName.get(ClassNames.LIST_MODEL_JAVA_LIST,
-                                                ClassNames.GENERIC_T));
+                    ParameterizedTypeName.get(ClassNames.LIST_MODEL_JAVA_LIST, ClassNames.GENERIC_T_GOBJECT));
 
-        if (inf.generic())
-            builder.addTypeVariable(ClassNames.GENERIC_T);
+        if (inf.generic() > 0) {
+            builder.addTypeVariable(ClassNames.GENERIC_T_GOBJECT);
+            builder.addMethod(MethodSpec.methodBuilder("getNativeOperationsT")
+                    .addModifiers(Modifier.PUBLIC, Modifier.ABSTRACT)
+                    .returns(ParameterizedTypeName.get(ClassNames.NATIVE_OPERATIONS, ClassNames.GENERIC_T))
+                    .build());
+        }
 
         if (hasTypeMethod())
             builder.addMethod(getTypeMethod());

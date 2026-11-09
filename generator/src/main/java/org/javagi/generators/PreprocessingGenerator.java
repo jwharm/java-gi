@@ -372,24 +372,24 @@ public class PreprocessingGenerator extends TypedValueGenerator {
                    .endControlFlow();
         }
 
-        // Transfer ownership of GList/GSList
-        else if (target != null && target.checkIsGList()
-                && !type.isActuallyAnArray()
-                && p.transferOwnership() != TransferOwnership.NONE) {
-            // When full ownership is transferred to native code, our own code has no ownership anymore.
-            // When native code becomes owner of the container, we keep ownership of the values.
-            String owned = p.transferOwnership() == TransferOwnership.FULL ? "NONE" : "VALUES";
-
-            if (p.isOutParameter()) {
-                builder.beginControlFlow("if ($1L != null && $1L.get() != null)", getName())
-                       .addStatement("$L.get().setOwnership($T.$L)", getName(), ClassNames.TRANSFER_OWNERSHIP, owned)
-                       .endControlFlow();
-            } else {
-                builder.beginControlFlow("if ($1L != null)", getName())
-                       .addStatement("$L.setOwnership($T.$L)", getName(), ClassNames.TRANSFER_OWNERSHIP, owned)
-                       .endControlFlow();
-            }
-        }
+//        // Transfer ownership of GList/GSList
+//        else if (target != null && target.checkIsGList()
+//                && !type.isActuallyAnArray()
+//                && p.transferOwnership() != TransferOwnership.NONE) {
+//            // When full ownership is transferred to native code, our own code has no ownership anymore.
+//            // When native code becomes owner of the container, we keep ownership of the values.
+//            String owned = p.transferOwnership() == TransferOwnership.FULL ? "NONE" : "VALUES";
+//
+//            if (p.isOutParameter()) {
+//                builder.beginControlFlow("if ($1L != null && $1L.get() != null)", getName())
+//                       .addStatement("$L.get().setOwnership($T.$L)", getName(), ClassNames.TRANSFER_OWNERSHIP, owned)
+//                       .endControlFlow();
+//            } else {
+//                builder.beginControlFlow("if ($1L != null)", getName())
+//                       .addStatement("$L.setOwnership($T.$L)", getName(), ClassNames.TRANSFER_OWNERSHIP, owned)
+//                       .endControlFlow();
+//            }
+//        }
 
         // Transfer ownership of structs/unions: Disable the cleaner
         else if (target != null

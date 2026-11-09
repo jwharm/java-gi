@@ -23,6 +23,7 @@ import org.javagi.configuration.ClassNames;
 import org.javagi.javapoet.ArrayTypeName;
 import org.javagi.javapoet.ParameterizedTypeName;
 import org.javagi.javapoet.TypeName;
+import org.javagi.javapoet.TypeVariableName;
 
 import static org.javagi.javapoet.TypeName.*;
 import static org.javagi.util.CollectionUtils.*;
@@ -57,10 +58,24 @@ public final class Type extends GirElement implements AnyType, TypeReference {
         return filter(children(), AnyType.class);
     }
 
+    public String typeVariable() {
+        return attr("java-gi-type-variable");
+    }
+
+    public RegisteredType genericActual() {
+        String actualGenericName = attr("java-gi-generic-actual");
+        if (actualGenericName == null)
+            return null;
+        return TypeReference.lookup(namespace(), actualGenericName);
+    }
+
     @Override
     public TypeName typeName() {
-        if (checkIsGList() || checkIsGHashTable())
+        if (!anyTypes().isEmpty() || genericActual() != null)
             return genericTypeName();
+
+        if (typeVariable() instanceof String tv)
+            return TypeVariableName.get(tv);
 
         String javaBaseType = toJavaBaseType(name());
         return switch(javaBaseType) {
@@ -77,6 +92,16 @@ public final class Type extends GirElement implements AnyType, TypeReference {
     private TypeName genericTypeName() {
         var target = lookup();
         var rawType = toJavaQualifiedType(target.name(), target.namespace());
+
+        // Metadata specifies the generic type
+        if (genericActual() instanceof RegisteredType actual) {
+            // The <M> TypeVariable is defined as <M extends GObject & {InterfaceName}>
+            if (actual instanceof Interface)
+                return ParameterizedTypeName.get(rawType, TypeVariableName.get("M"));
+            else
+                return ParameterizedTypeName.get(rawType, actual.typeName());
+        }
+
         var elements = new TypeName[anyTypes().size()];
         int i = 0;
         for (var anyType : anyTypes()) {

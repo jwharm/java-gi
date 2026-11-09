@@ -108,20 +108,6 @@ public class AliasGenerator extends RegisteredTypeGenerator {
                 .build();
     }
 
-    @Override
-    protected MethodSpec memoryAddressConstructor() {
-        var spec = MethodSpec.constructorBuilder()
-                .addModifiers(Modifier.PUBLIC)
-                .addJavadoc("""
-                    Create a $L proxy instance for the provided memory address.
-                    
-                    @param address the memory address of the native object
-                    """, name())
-                .addParameter(MemorySegment.class, "address")
-                .addStatement("super(address)");
-        return spec.build();
-    }
-
     private MethodSpec fromTargetType() {
         String name = "from" + toJavaSimpleType(target.name(), target.namespace());
         return MethodSpec.methodBuilder(name)

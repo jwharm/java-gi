@@ -29,6 +29,7 @@ import javax.lang.model.element.Modifier;
 import java.lang.foreign.Arena;
 import java.lang.foreign.MemorySegment;
 import java.lang.foreign.ValueLayout;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.NoSuchElementException;
 import java.util.Set;
@@ -42,12 +43,18 @@ class TypedValueGenerator {
     protected final Array array;
     protected final Type type;
     protected final RegisteredType target;
+    protected boolean genericType = true;
+    protected List<CodeBlock> nativeOperations = new ArrayList<>();
 
     TypedValueGenerator(TypedValue v) {
         this.v = v;
         this.array = v.anyType() instanceof Array a ? a : null;
         this.type = v.anyType() instanceof Type t ? t : null;
         this.target = type != null ? type.lookup() : null;
+    }
+
+    void useGenericType(boolean genericType) {
+        this.genericType = genericType;
     }
 
     /**
@@ -211,6 +218,25 @@ class TypedValueGenerator {
             }
         }
 
+        // Add generic type parameters
+        if (genericType && typeName instanceof ClassName className) {
+            typeName = switch (target) {
+                case Record r when r.generic() == 1 ->
+                        ParameterizedTypeName.get(className, ClassNames.GENERIC_T);
+                case Record r when r.generic() == 2 ->
+                        ParameterizedTypeName.get(className, ClassNames.GENERIC_T, ClassNames.GENERIC_U);
+                case Callback cb when cb.generic() == 1 ->
+                        ParameterizedTypeName.get(className, ClassNames.GENERIC_T);
+                case Callback cb when cb.generic() == 2 ->
+                        ParameterizedTypeName.get(className, ClassNames.GENERIC_T, ClassNames.GENERIC_U);
+                case Class c when c.generic() > 0 ->
+                        ParameterizedTypeName.get(className, ClassNames.GENERIC_T_GOBJECT);
+                case Interface i when i.generic() > 0 ->
+                        ParameterizedTypeName.get(className, ClassNames.GENERIC_T_GOBJECT);
+                case null, default -> typeName;
+            };
+        }
+
         if (type != null && type.isUnannotatedReference())
             return annotated(TypeName.get(MemorySegment.class));
 
@@ -218,6 +244,9 @@ class TypedValueGenerator {
     }
 
     private TypeName getTypeName(AnyType anyType) {
+        if (anyType instanceof Type t && t.typeVariable() instanceof String tv)
+            return TypeVariableName.get(tv);
+
         return switch (anyType) {
             case Type t when t.isLong() -> TypeName.INT;
             case Type t -> t.typeName();
@@ -252,6 +281,9 @@ class TypedValueGenerator {
     }
 
     private CodeBlock marshalJavaToNative(Type type, CodeBlock identifier) {
+        if (type.typeVariable() instanceof String typeVariable)
+            return CodeBlock.of("_operations$L.write($L)", typeVariable, identifier);
+
         if (type.isActuallyAnArray())
             return CodeBlock.of("$T.allocate($L, false, _arena)", ClassNames.INTEROP, identifier);
 
@@ -297,7 +329,7 @@ class TypedValueGenerator {
                 yield CodeBlock.of("$L.getValue().$LValue()", identifier, t.javaType());
             }
             case Bitfield _ -> CodeBlock.of("$T.enumSetToInt($L)", ClassNames.INTEROP, identifier);
-            case Callback _ -> {
+            case Callback cb -> {
                 CodeBlock.Builder arena = CodeBlock.builder();
                 switch(Scope.ofTypedValue(v)) {
                     case null -> arena.add("$T.global()", Arena.class);
@@ -307,7 +339,16 @@ class TypedValueGenerator {
                     case ASYNC -> arena.add("_$LScope", identifier);
                     case FOREVER -> arena.add("$T.global()", Arena.class);
                 }
-                yield CodeBlock.of("$L.toCallback($L)", identifier, arena.build());
+                if (cb.generic() == 1 && nativeOperations.size() == 1) {
+                    yield CodeBlock.of("$L.toCallback($L, $L)",
+                            identifier, nativeOperations.getFirst(), arena.build());
+                } else if (cb.generic() == 2 && nativeOperations.size() == 2) {
+                    yield CodeBlock.of("$L.toCallback($L, $L, $L)",
+                            identifier, nativeOperations.get(0), nativeOperations.get(1), arena.build());
+                } else {
+                    yield CodeBlock.of("$L.toCallback($L)",
+                            identifier, arena.build());
+                }
             }
             case Enumeration _ -> CodeBlock.of("$L.getValue()", identifier);
             case Record rec when rec.checkIsGBytes() -> {
@@ -388,9 +429,7 @@ class TypedValueGenerator {
                     array.zeroTerminated(),
                     allocator);
 
-        else if (target instanceof Record
-                        && (!elemType.isPointer())
-                        && (!"GLib.PtrArray".equals(array.name())))
+        else if (target instanceof Record && !elemType.isPointer())
             stmt = CodeBlock.of("$T.allocate($L, $T.getMemoryLayout(), $L, $L)",
                             ClassNames.INTEROP,
                             identifier,
@@ -413,7 +452,7 @@ class TypedValueGenerator {
                             allocator);
 
         // GArray
-        // TODO: when ownership is not transferred, unref the GArray/GPtrArray
+        // TODO: when ownership is not transferred, unref the GArray
         if (array.name() != null && "GLib.Array".equals(array.name())) {
             CodeBlock elemSize;
             if (elemType.isLong())
@@ -421,12 +460,6 @@ class TypedValueGenerator {
             else
                 elemSize = CodeBlock.of("" + array.anyType().allocatedSize(false));
             return CodeBlock.of("$T.newGArray($L, $L.length, $L)", ClassNames.INTEROP, stmt, identifier, elemSize);
-        }
-
-        // GPtrArray
-        // TODO: when ownership is transferred, set the element_free_func
-        if (array.name() != null && "GLib.PtrArray".equals(array.name())) {
-            return CodeBlock.of("$T.newGPtrArray($L, $L.length)", ClassNames.INTEROP, stmt, identifier);
         }
 
         return stmt;
@@ -441,6 +474,9 @@ class TypedValueGenerator {
                 String size = v instanceof Field ? "length" : null;
                 return marshalNativeToJavaArray(type, size, identifier);
             }
+
+            if (type.typeVariable() instanceof String typeVariable)
+                return CodeBlock.of("getNativeOperations$L().read($L)", typeVariable, identifier);
 
             if (type.isUnannotatedReference())
                 return CodeBlock.of("$L /* missing annotation */", identifier);
@@ -496,37 +532,27 @@ class TypedValueGenerator {
         if (target instanceof EnumType)
             return CodeBlock.of("$T.of($L)", target.typeName(), identifier);
 
-        // Generate constructor call for GList/GSList with generic element types
-        if (target != null && type.checkIsGList()) {
-            if (type.anyTypes().size() != 1)
-                throw new UnsupportedOperationException("Unsupported element type: " + type);
+        if (type.typeVariable() instanceof String tv)
+            return CodeBlock.of("_operations$L.read($L)", tv, identifier);
 
+        // Generate constructor call for GList/GSList with generic element types
+        if (target != null && type.anyTypes().size() == 1
+                && type.anyTypes().getFirst().name() != null) {
             var elemType = type.anyTypes().getFirst();
 
             // Use TypeReference<> when the list element itself is a generic type
             if (elemType.isGeneric())
-                return CodeBlock.of("new $T($L, new $T<$T>() {}, $T.$L)",
-                        type.typeName(), identifier, ClassNames.TYPE_REFERENCE, elemType.typeName().box(), ClassNames.TRANSFER_OWNERSHIP, transferOwnership);
+                // TODO: Transfer ownership
+//                return CodeBlock.of("new $T(new $T<$T>() {}, $T.$L, $L)",
+//                        type.typeName(), ClassNames.TYPE_REFERENCE, elemType.typeName().box(), ClassNames.TRANSFER_OWNERSHIP, transferOwnership, identifier);
+                return CodeBlock.of("new $T(new $T<$T>() {}, $L)",
+                        type.typeName(), ClassNames.TYPE_REFERENCE, elemType.typeName().box(), identifier);
             else
-                return CodeBlock.of("new $T($L, $T.class, $T.$L)",
-                        type.typeName(), identifier, elemType.typeName(), ClassNames.TRANSFER_OWNERSHIP, transferOwnership);
-        }
-
-        // Generate constructor call for HashTable with generic types for keys and values
-        if (target != null && type.checkIsGHashTable()) {
-            if (type.anyTypes().size() != 2)
-                throw new UnsupportedOperationException("Unsupported element type: " + type);
-
-            var keyType = type.anyTypes().getFirst();
-            var valueType = type.anyTypes().getLast();
-
-            // Use TypeReference<> when the list element itself is a generic type
-            if (keyType.isGeneric() || valueType.isGeneric())
-                return CodeBlock.of("new $1T($2L, new $3T<$4T>() {}, new $3T<$5T>() {})",
-                        type.typeName(), identifier, ClassNames.TYPE_REFERENCE, keyType.typeName().box(), valueType.typeName().box());
-            else
-                return CodeBlock.of("new $1T($2L, $3T.class, $4T.class)",
-                        type.typeName(), identifier, keyType.typeName(), valueType.typeName());
+                // TODO: Transfer ownership
+//                return CodeBlock.of("new $T($T.class, $T.$L, $L)",
+//                        type.typeName(), elemType.typeName(), ClassNames.TRANSFER_OWNERSHIP, transferOwnership, identifier);
+                return CodeBlock.of("new $T($T.class, $L)",
+                        type.typeName(), elemType.typeName(), identifier);
         }
 
         if (target != null && target.checkIsGBytes())
@@ -534,14 +560,38 @@ class TypedValueGenerator {
 
         if (target != null && target.checkIsGString())
             return CodeBlock.of("$T.fromGString($L, $T.$L)",
-                            ClassNames.INTEROP, identifier, ClassNames.TRANSFER_OWNERSHIP, transferOwnership);
+                    ClassNames.INTEROP, identifier, ClassNames.TRANSFER_OWNERSHIP, transferOwnership);
+
+        // Generate constructor call for HashTable with generic types for keys and values
+        if (target != null && type.anyTypes().size() == 2
+                && type.anyTypes().getFirst().name() != null
+                && type.anyTypes().getLast().name() != null) {
+            var keyType = type.anyTypes().getFirst();
+            var valueType = type.anyTypes().getLast();
+
+            // Use TypeReference<> when the list element itself is a generic type
+            if (keyType.isGeneric() || valueType.isGeneric())
+                return CodeBlock.of("new $1T(new $2T<$3T>() {}, new $2T<$4T>() {}, $5L)",
+                        type.typeName(), ClassNames.TYPE_REFERENCE, keyType.typeName().box(), valueType.typeName().box(), identifier);
+            else
+                return CodeBlock.of("new $1T($2T.class, $3T.class, $4L)",
+                        type.typeName(), keyType.typeName(), valueType.typeName(), identifier);
+        }
 
         if ((target instanceof Record && !isTypeInstance && !isTypeClass)
                 || target instanceof Union
                 || target instanceof Boxed
-                || (target instanceof Alias a && a.lookup() instanceof Record))
-            return CodeBlock.of("$1T.NULL.equals($2L) ? null : new $3T($2L)",
+                || (target instanceof Alias a && a.lookup() instanceof Record)) {
+            if (target.generic() == 1)
+                return CodeBlock.of("$1T.NULL.equals($2L) ? null : new $3T(_operationsT, $2L)",
+                        MemorySegment.class, identifier, target.typeName());
+            else if (target.generic() == 2)
+                return CodeBlock.of("$1T.NULL.equals($2L) ? null : new $3T(_operationsT, _operationsU, $2L)",
+                        MemorySegment.class, identifier, target.typeName());
+            else
+                return CodeBlock.of("$1T.NULL.equals($2L) ? null : new $3T($2L)",
                     MemorySegment.class, identifier, target.typeName());
+        }
 
         if (target instanceof Alias a && a.isValueWrapper())
             return CodeBlock.of("new $T($L)", target.typeName(), identifier);
@@ -570,14 +620,16 @@ class TypedValueGenerator {
         String primitive = type.isPrimitive() ? primitiveClassName(type.javaType()) : null;
         CodeBlock size = arraySize == null ? null : CodeBlock.of(arraySize);
 
-        // GArray stores the length in the len field
-        if (size == null
-                && array != null
-                && array.name() != null
-                && List.of("GLib.Array", "GLib.PtrArray", "GLib.ByteArray").contains(array.name())) {
-            size = CodeBlock.of("new $T($L).readLen()",
-                    toJavaQualifiedType(array.name(), array.namespace()), identifier);
-            identifier = CodeBlock.of("$T.dereference($L)", ClassNames.INTEROP, identifier);
+        // GArray and GByteArray store the length in the len field
+        if (size == null && array != null && array.name() != null) {
+            if ("GLib.ByteArray".equals(array.name())) {
+                size = CodeBlock.of("new $T($L).readLen()",
+                        toJavaQualifiedType(array.name(), array.namespace()), identifier);
+                identifier = CodeBlock.of("$T.dereference($L)", ClassNames.INTEROP, identifier);
+            } else if ("GLib.Array".equals(array.name())) {
+                size = CodeBlock.of("$T.getGArrayLength($L)", ClassNames.INTEROP, identifier);
+                identifier = CodeBlock.of("$T.dereference($L)", ClassNames.INTEROP, identifier);
+            }
         }
 
         // Null-terminated array
@@ -605,11 +657,6 @@ class TypedValueGenerator {
             if (type.isPrimitive())
                 return CodeBlock.of("$T.get$LArray($L, $L)",
                         ClassNames.INTEROP, primitive, identifier, transfer());
-
-            if (target instanceof Record && (! type.isPointer()) &&
-                    (! (array != null && "GLib.PtrArray".equals(array.name()))))
-                return CodeBlock.of("$1T.getStructArray($2L, $3T.class, $4L, $3T.getMemoryLayout())",
-                        ClassNames.INTEROP, identifier, target.typeName(), target.constructorName());
 
             if (target == null)
                 throw new IllegalStateException("Target is null for type " + type);
@@ -646,11 +693,6 @@ class TypedValueGenerator {
         if (type.isPrimitive())
             return CodeBlock.of("$T.get$LArray($L, $L, $L)",
                     ClassNames.INTEROP, primitive, identifier, size, transfer());
-
-        if (target instanceof Record && (! type.isPointer()) &&
-                (! (array != null && "GLib.PtrArray".equals(array.name()))))
-            return CodeBlock.of("$1T.getStructArray($2L, (int) $3L, $4T.class, $5L, $4T.getMemoryLayout())",
-                    ClassNames.INTEROP, identifier, size, target.typeName(), target.constructorName());
 
         if (target == null)
             throw new IllegalStateException("Target is null for type " + type);

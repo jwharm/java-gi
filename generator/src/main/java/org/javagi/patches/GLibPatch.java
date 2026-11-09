@@ -29,6 +29,7 @@ import java.util.Map;
 
 import static org.javagi.util.CollectionUtils.listOfNonNull;
 import static java.util.Collections.emptyList;
+import static org.javagi.util.CollectionUtils.mapOf;
 
 public class GLibPatch implements Patch {
     @Override
@@ -36,6 +37,36 @@ public class GLibPatch implements Patch {
         Namespace ns = repository.namespace();
         if (!"GLib".equals(ns.name()))
             return;
+
+        // Add missing generic type parameters
+        for (var type : ns.select("TraverseNodeFunc#callback", "node", "*#type")) {
+            if (type instanceof Type t) {
+                t.withChildren(
+                        new Type(Map.of("java-gi-type-variable", "T"), emptyList()),
+                        new Type(Map.of("java-gi-type-variable", "U"), emptyList())
+                );
+            }
+        }
+
+        // Add missing generic type parameters
+        for (var type : ns.select("HashTable", "{new_similar,ref}", "*#return-value", "*#type")) {
+            if (type instanceof Type t) {
+                t.withChildren(
+                        new Type(Map.of("java-gi-type-variable", "T"), emptyList()),
+                        new Type(Map.of("java-gi-type-variable", "U"), emptyList())
+                );
+            }
+        }
+
+        // Add missing generic type parameters
+        for (var type : ns.select("Scanner", "scope_foreach_symbol", "func", "*#type")) {
+            if (type instanceof Type t) {
+                t.withChildren(
+                        new Type(Map.of("gpointer", "gpointer"), emptyList()),
+                        new Type(Map.of("gpointer", "gpointer"), emptyList())
+                );
+            }
+        }
 
         /*
          * GType was removed from GLib, but is still used
@@ -100,8 +131,38 @@ public class GLibPatch implements Patch {
 
     @Override
     public GirElement patchElement(GirElement element, String namespace) {
+        // GPtrArray is an <array> in GIR, but in Java-GI it's an ordinary class.
+        if (element instanceof Array array && "GPtrArray*".equals(array.cType()))
+            return new Type(array.attributes(), array.children());
+
         if (!"GLib".equals(namespace))
             return element;
+
+        // These are defined as functions, but we can treat them as constructors
+        Map<String, String> functions = mapOf(
+                "g_async_queue_new", "new",
+                "g_async_queue_new_full", "new_full",
+                "g_hash_table_new", "new",
+                "g_hash_table_new_full", "new_full",
+                "g_list_alloc", "new",
+                "g_node_new", "new",
+                "g_slist_alloc", "new",
+                "g_ptr_array_new", "new",
+                "g_ptr_array_new_from_array", "from_array",
+                "g_ptr_array_new_from_null_terminated_array", "from_null_terminated_array",
+                "g_ptr_array_new_full", "full",
+                "g_ptr_array_new_full_null_terminated", "full_null_terminated",
+                "g_ptr_array_new_take", "take",
+                "g_ptr_array_new_take_null_terminated", "take_null_terminated",
+                "g_ptr_array_new_with_free_func", "new_with_free_func",
+                "g_queue_new", "new",
+                "g_sequence_new", "new",
+                "g_thread_pool_new", "new",
+                "g_thread_pool_new_full", "new_full"
+        );
+        if (element instanceof Function f && functions.containsKey(f.callableAttrs().cIdentifier()))
+            return new Constructor(f.attributes(), f.children())
+                    .withAttribute("name", functions.get(f.callableAttrs().cIdentifier()));
 
         /*
          * g_strfreev is nicely specified in the Gir file to take an array

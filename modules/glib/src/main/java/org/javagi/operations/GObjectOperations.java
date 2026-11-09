@@ -35,7 +35,7 @@ public class GObjectOperations<B extends GObject> implements NativeOperations<B>
     }
 
     public MemorySegment write(@Nullable GObject value) {
-        return value == null ? NULL : value.handle();
+        return value == null ? NULL : value.ref().handle();
     }
 
     public MemorySegment copy(MemorySegment address) {

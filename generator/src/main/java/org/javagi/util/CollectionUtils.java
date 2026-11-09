@@ -97,4 +97,17 @@ public class CollectionUtils {
                 .filter(Objects::nonNull)
                 .collect(Collectors.toList());
     }
+
+    /**
+     * Similar to {@link Map#of}, but accepts an unlimited number of arguments,
+     * at the expense of type safety. This will throw a runtime exception when
+     * the arguments are not pairs of T and U.
+     */
+    @SuppressWarnings("unchecked")
+    public static <T, U> Map<T, U> mapOf(Object... keysAndValues) {
+        Map<T, U> map = new HashMap<>();
+        for (int i = 0; i < keysAndValues.length; i += 2)
+            map.put((T) keysAndValues[i], (U) keysAndValues[i + 1]);
+        return map;
+    }
 }

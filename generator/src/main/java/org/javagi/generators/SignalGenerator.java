@@ -134,7 +134,7 @@ public class SignalGenerator {
             builder.addParameter(ParameterSpec.builder(String.class, "detail").addAnnotation(Nullable.class).build());
 
         // Add method parameters
-        generator.generateMethodParameters(builder, false, true);
+        generator.generateMethodParameters(builder, true);
 
         // Arena for memory allocations
         builder.beginControlFlow("try ($1T _arena = $1T.ofConfined())", Arena.class);

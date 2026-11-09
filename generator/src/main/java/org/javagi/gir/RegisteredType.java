@@ -35,8 +35,9 @@ public sealed interface RegisteredType extends Node
     InfoAttrs infoAttrs();
     InfoElements infoElements();
 
-    default boolean generic() {
-        return false;
+    default int generic() {
+        int generic = attrInt("java-gi-generic");
+        return generic == -1 ? 0 : generic;
     }
 
     default ClassName typeName() {

@@ -19,15 +19,10 @@
 
 package org.javagi.operations;
 
-import org.gnome.glib.GLib;
 import org.gnome.glib.Type;
-import org.javagi.interop.Interop;
 import org.jspecify.annotations.Nullable;
 
 import java.lang.foreign.MemorySegment;
-
-import static java.lang.foreign.ValueLayout.JAVA_LONG;
-import static java.util.Objects.requireNonNull;
 
 public class TypeOperations implements NativeOperations<Type> {
     final static TypeOperations INSTANCE = new TypeOperations();
@@ -41,14 +36,9 @@ public class TypeOperations implements NativeOperations<Type> {
     }
 
     public MemorySegment copy(MemorySegment address) {
-        MemorySegment mem = requireNonNull(GLib.malloc0(JAVA_LONG.byteSize()));
-        Type type = read(address);
-        if (type != null)
-            mem.set(JAVA_LONG, 0, type.getValue());
-        return mem;
+        return address;
     }
 
     public void free(@Nullable MemorySegment address) {
-        GLib.free(address);
     }
 }

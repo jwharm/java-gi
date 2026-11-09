@@ -1,0 +1,12 @@
+// Missing annotations
+util_array_binary_search java-gi-skip
+
+// Generic types
+Iterator
+    .{filter,find_custom}.func.*#type java-gi-generic-actual="GObject.Value"
+VecDeque java-gi-generic=1
+    .*#method.*#return-value.gpointer#type java-gi-type-variable=T
+    .*#method.{p_struct,data}.gpointer#type java-gi-type-variable=T
+
+// Deprecated
+BinClass.pool#field java-gi-skip

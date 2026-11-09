@@ -34,5 +34,7 @@ public interface FunctionPointer {
      * @param  arena the function pointer will be allocated in this arena
      * @return the newly created function pointer
      */
-    MemorySegment toCallback(Arena arena);
+    default MemorySegment toCallback(Arena arena) {
+        throw new IllegalStateException();
+    }
 }

@@ -81,20 +81,21 @@ public class PostprocessingGenerator extends TypedValueGenerator {
                             .addStatement("$1L.set((int) _$1LPointer.get($2T.JAVA_LONG, 0))", getName(), ValueLayout.class)
                             .endControlFlow();
                 } else {
-                    var stmt = CodeBlock.builder().add("$L.$L",
+                    builder.addStatement("var _$1LValue = _$1LPointer.get($2L, 0)", getName(), getValueLayout(type));
+                    var identifier = CodeBlock.of("_$1LValue", getName());
+
+                    var setValueStmt = CodeBlock.builder().add("$L.$L",
                             getName(),
                             (target instanceof Alias a && a.isValueWrapper()) ? "setValue(" : "set(");
-
-                    CodeBlock identifier = CodeBlock.of("_$LPointer.get($L, 0)", getName(), getValueLayout(type));
                     if ((target instanceof Alias a && a.isValueWrapper()) || (type.isPrimitive() && type.isPointer())) {
-                        stmt.add(identifier);
+                        setValueStmt.add(identifier);
                         if (type.isBoolean())
-                            stmt.add(" != 0");
+                            setValueStmt.add(" != 0");
                     } else {
-                        stmt.add(marshalNativeToJava(type, identifier));
+                        setValueStmt.add(marshalNativeToJava(type, identifier));
                     }
-                    stmt.add(")");
-                    builder.addStatement(stmt.build());
+                    setValueStmt.add(")");
+                    builder.addStatement(setValueStmt.build());
                 }
 
                 // End null-check if-block

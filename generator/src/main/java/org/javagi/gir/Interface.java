@@ -69,15 +69,17 @@ public final class Interface extends GirElement implements RegisteredType, Field
         return this;
     }
 
-    public boolean generic() {
-        if (attrBool("java-gi-generic", false))
-            return true;
+    @Override
+    public int generic() {
+        int generic = attrInt("java-gi-generic");
+        if (generic > 0)
+            return generic;
 
         for (var prereq : prerequisites())
-            if (prereq.lookup() instanceof Interface i && i.generic())
-                return true;
+            if (prereq.lookup() instanceof Interface i && ((generic = i.generic()) > 0))
+                return generic;
 
-        return false;
+        return 0;
     }
 
     @Override

@@ -18,3 +18,6 @@ Base{Src,Sink}.query java-gi-override-visibility=PUBLIC
  * short[] array. Remove it from the Java bindings.
  */
 ByteReader.dup_string_utf16 java-gi-skip
+
+// Deprecated
+QueueArray java-gi-skip

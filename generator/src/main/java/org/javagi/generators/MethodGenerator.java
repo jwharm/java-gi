@@ -42,7 +42,6 @@ public class MethodGenerator {
     private final Callable func;
     private final VirtualMethod vm;
     private final ReturnValue returnValue;
-    private final boolean isGeneric;
     private final boolean isConstructor;
     private final MethodSpec.Builder builder;
     private final CallableGenerator generator;
@@ -87,14 +86,9 @@ public class MethodGenerator {
         return false;
     }
 
-    public static boolean isGeneric(Callable func) {
-        return func.parent() instanceof RegisteredType rt && rt.generic();
-    }
-
     public MethodGenerator(Callable func, String name) {
         this.func = func;
         this.generator = new CallableGenerator(func);
-        this.isGeneric = isGeneric(func);
         this.isConstructor = func instanceof Constructor c && !c.isNamed();
 
         if (isConstructor)
@@ -147,18 +141,42 @@ public class MethodGenerator {
         // Modifiers
         generator.generateModifiers(builder, isConstructor);
 
+        // Type variables
+        if (func instanceof Constructor c && c.isNamed()
+                && func.parent() instanceof RegisteredType rt && rt.generic() > 0) {
+            builder.addTypeVariable(ClassNames.GENERIC_T);
+            if (rt.generic() == 2)
+                builder.addTypeVariable(ClassNames.GENERIC_U);
+        }
+
         // Return type
         if (!isConstructor) {
             if (func.returnsSelf() && func.parent() instanceof RegisteredType rt)
                 builder.returns(rt.typeName());
-            else if (isGeneric && returnValue.anyType().typeName().equals(ClassNames.G_OBJECT))
-                builder.returns(ClassNames.GENERIC_T);
-            else
-                builder.returns(new TypedValueGenerator(returnValue).getAnnotatedType(true));
+            else if (returnValue.anyType() instanceof Type t && t.typeVariable() instanceof String tv)
+                builder.returns(TypeVariableName.get(tv));
+            else {
+                if (returnValue.anyType() instanceof Type t && t.genericActual() instanceof Interface i)
+                    generator.generateTypeVariableForInterface(builder, i);
+                var generator = new TypedValueGenerator(returnValue);
+                generator.useGenericType(func.parent() instanceof RegisteredType rt && rt.generic() > 0);
+                builder.returns(generator.getAnnotatedType(true));
+            }
+        }
+
+        // Parameters for generic operations
+        if (func instanceof Constructor && func.parent() instanceof RegisteredType rt && rt.generic() > 0) {
+            builder.addParameter(
+                    ParameterizedTypeName.get(ClassNames.NATIVE_OPERATIONS, ClassNames.GENERIC_T),
+                    "_operationsT");
+            if (rt.generic() == 2)
+                builder.addParameter(
+                        ParameterizedTypeName.get(ClassNames.NATIVE_OPERATIONS, ClassNames.GENERIC_U),
+                        "_operationsU");
         }
 
         // Parameters
-        generator.generateMethodParameters(builder, isGeneric, true);
+        generator.generateMethodParameters(builder, true);
 
         // Exception
         if (func.callableAttrs().throws_())
@@ -251,7 +269,12 @@ public class MethodGenerator {
             if (func.allocatesMemory())
                 builder.endControlFlow();
 
-            builder.addStatement("this(_result)");
+            if (func.parent() instanceof RegisteredType rt && rt.generic() == 1)
+                builder.addStatement("this(_operationsT, _result)");
+            else if (func.parent() instanceof RegisteredType rt && rt.generic() == 2)
+                builder.addStatement("this(_operationsT, _operationsU, _result)");
+            else
+                builder.addStatement("this(_result)");
 
             // Cache new GObject instance
             if (parent.checkIsGObject())
@@ -328,14 +351,15 @@ public class MethodGenerator {
 
     // Prepare a statement that marshals the return value to Java
     private void marshalReturnValue() {
-        var isGeneric = this.isGeneric && returnValue.anyType().typeName().equals(ClassNames.G_OBJECT);
         var generator = new TypedValueGenerator(returnValue);
-        var typeName = isGeneric ? ClassNames.GENERIC_T : generator.getType();
-        var stmt = CodeBlock.builder().add("$T _returnValue = ", typeName);
-        if (isGeneric)
-            stmt.add("($T) ", ClassNames.GENERIC_T);
-        stmt.add(generator.marshalNativeToJava(CodeBlock.of("_result"), false));
-        builder.addStatement(stmt.build());
+        generator.useGenericType(func.parent() instanceof RegisteredType rt && rt.generic() > 0);
+        if (returnValue.anyType() instanceof Type t && t.typeVariable() instanceof String tv) {
+            builder.addStatement("$1T _returnValue = ($1T) $2L",
+                    TypeVariableName.get(tv), generator.marshalNativeToJava(CodeBlock.of("_result"), false));
+        } else {
+            builder.addStatement("$T _returnValue = $L",
+                    generator.getType(), generator.marshalNativeToJava(CodeBlock.of("_result"), false));
+        }
     }
 
     // Check if this is an instance method that returns an instance of the

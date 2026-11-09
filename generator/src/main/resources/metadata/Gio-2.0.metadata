@@ -58,6 +58,9 @@ AsyncInitable.new_finish java-gi-skip
  */
 AsyncReadyCallback java-gi-custom
 
+// Let GIO stream classes implement AutoCloseable in Java.
+{Input,Output,IO}Stream java-gi-auto-closeable
+
 /*
  * GIO File stream classes declare virtual methods that are also
  * declared in the "Seekable" interface that they implement. This
@@ -80,33 +83,31 @@ File{Input,Output,IO}Stream
  */
 File.move_async.progress_callback scope=notified
 
-// Let GIO stream classes implement AutoCloseable in Java.
-IOStream java-gi-auto-closeable
-InputStream java-gi-auto-closeable
-OutputStream java-gi-auto-closeable
-
-/*
- * Make GListModel and GListStore generic (replacing all GObject
- * arguments with generic type {@code <T extends GObject>}).
- */
-ListModel java-gi-generic java-gi-list-interface
-
-// ListStore implements ListModel<T> and supports splice
-ListStore java-gi-generic java-gi-list-mutable
-
-/*
- * Because GListStore implements GListModel, which is patched to
- * implement java.util.List, its `void remove(int)` method conflicts
- * with List's `boolean remove(int)`. Rename to `removeAt()`.
- */
-ListStore.remove name=remove_at
-
 /*
  * File.prefixMatches() is defined as a virtual method with invoker
  * method hasPrefix(), but the parameters are swapped. Remove the
  * invoker attribute, so they will be treated as separate methods.
  */
 File.prefix_matches invoker=()
+
+/*
+ * Make GListModel and GListStore generic (replacing all GObject
+ * arguments with generic type {@code <T extends GObject>}).
+ */
+ListModel java-gi-generic java-gi-list-interface
+    .get_object.*#return-value.*#type java-gi-type-variable=T
+
+// ListStore implements ListModel<T> and supports splice
+ListStore java-gi-generic java-gi-list-mutable
+    .{append,find,find_with_equal_func,find_with_equal_func_full,insert,insert_sorted}.item.*#type java-gi-type-variable=T
+    .splice.additions.*#array.*#type java-gi-type-variable=T
+
+    /*
+     * Because GListStore implements GListModel, which is patched to
+     * implement java.util.List, its `void remove(int)` method conflicts
+     * with List's `boolean remove(int)`. Rename to `removeAt()`.
+     */
+    .remove name=remove_at
 
 /*
  * Icon.toString() and SocketConnectable.toString() are default

@@ -27,6 +27,7 @@ import static org.javagi.javapoet.ClassName.get;
 public final class ClassNames {
     private static final String PKG_BASE                = "org.javagi.base";
     private static final String PKG_INTEROP             = "org.javagi.interop";
+    private static final String PKG_OPERATIONS          = "org.javagi.operations";
     private static final String PKG_GIO                 = "org.javagi.gio";
     private static final String PKG_GOBJECT             = "org.javagi.gobject";
     private static final String PKG_GOBJECT_ANNOTATIONS = "org.javagi.gobject.annotations";
@@ -52,6 +53,10 @@ public final class ClassNames {
     public static final ClassName INTEROP = get(PKG_INTEROP, "Interop");
     public static final ClassName PLATFORM = get(PKG_INTEROP, "Platform");
     public static final ClassName VARIANTS = get(PKG_INTEROP, "Variants");
+
+    public static final ClassName NATIVE_OPERATIONS = get(PKG_OPERATIONS, "NativeOperations");
+    public static final ClassName G_OBJECT_OPERATIONS = get(PKG_OPERATIONS, "GObjectOperations");
+    public static final ClassName POINTER_OPERATIONS = get(PKG_OPERATIONS, "PointerOperations");
 
     public static final ClassName AUTO_CLOSEABLE = get(PKG_GIO, "AutoCloseable");
     public static final ClassName LIST_MODEL_JAVA_LIST = get(PKG_GIO, "ListModelJavaList");
@@ -82,6 +87,7 @@ public final class ClassNames {
     public final static ClassName G_BYTE_ARRAY = get("org.gnome.glib", "ByteArray");
     public final static ClassName G_ERROR = get("org.gnome.glib", "GError");
     public final static ClassName G_LIB = get("org.gnome.glib", "GLib");
+    public final static ClassName G_PTR_ARRAY = get("org.gnome.glib", "PtrArray");
     public final static ClassName G_SOURCE_ONCE_FUNC = get("org.gnome.glib", "SourceOnceFunc");
     public final static ClassName G_TYPE = get("org.gnome.glib", "Type");
     public final static ClassName G_VARIANT = get("org.gnome.glib", "Variant");
@@ -97,6 +103,7 @@ public final class ClassNames {
 
     public final static ClassName GTK_WIDGET = get("org.gnome.gtk", "Widget");
 
-    // The type variable used for <T extends GObject>
-    public final static TypeVariableName GENERIC_T = TypeVariableName.get("T", G_OBJECT);
+    public final static TypeVariableName GENERIC_T_GOBJECT = TypeVariableName.get("T", G_OBJECT);
+    public final static TypeVariableName GENERIC_T = TypeVariableName.get("T");
+    public final static TypeVariableName GENERIC_U = TypeVariableName.get("U");
 }

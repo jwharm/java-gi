@@ -58,8 +58,13 @@ public class GstPatch implements Patch {
         // Replace all references to GstMapFlags with integers
         if (element instanceof Type t && "GstMapFlags".equals(t.cType()))
             return gintType();
-        else
-            return element;
+
+        // gst_vec_deque_new and gst_vec_deque_new_for_struct are constructors
+        if (element instanceof Function f
+                && List.of("gst_vec_deque_new", "gst_vec_deque_new_for_struct").contains(f.callableAttrs().cIdentifier()))
+            return new Constructor(f.attributes(), f.children());
+
+        return element;
     }
 
     // Utility function to quickly create a <type name="gint" c:type="gint"/>

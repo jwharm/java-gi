@@ -37,6 +37,7 @@ import static org.javagi.util.Conversions.nullable;
 public class CallableGenerator {
 
     private final Callable callable;
+    private boolean hasTypeVariableForInterface = false;
 
     public CallableGenerator(Callable callable) {
         this.callable = callable;
@@ -44,6 +45,15 @@ public class CallableGenerator {
 
     CodeBlock generateFunctionDescriptorDeclaration() {
         return CodeBlock.of("$T _fdesc = $L", FunctionDescriptor.class, generateFunctionDescriptor());
+    }
+
+    // Add a type variable <M extends GObject & {InterfaceName}> to the method declaration
+    void generateTypeVariableForInterface(MethodSpec.Builder builder, Interface i) {
+        if (hasTypeVariableForInterface)
+            return;
+        builder.addTypeVariable(TypeVariableName.get(
+                "M", i.prerequisiteBaseClass().typeName(), i.typeName()));
+        hasTypeVariableForInterface = true;
     }
 
     CodeBlock generateFunctionDescriptor() {
@@ -103,7 +113,7 @@ public class CallableGenerator {
                 : getValueLayout(anyType, false);
     }
 
-    void generateMethodParameters(MethodSpec.Builder builder, boolean generic, boolean useActualType) {
+    void generateMethodParameters(MethodSpec.Builder builder, boolean useActualType) {
         if (callable.parameters() == null)
             return;
 
@@ -118,7 +128,10 @@ public class CallableGenerator {
                 builder.varargs(true);
             } else {
                 var generator = new TypedValueGenerator(p);
+                generator.useGenericType(callable.parent() instanceof RegisteredType rt && rt.generic() > 0);
                 var type = generator.getAnnotatedType(useActualType);
+                if (p.anyType() instanceof Type t && t.genericActual() instanceof Interface i)
+                    generateTypeVariableForInterface(builder, i);
 
                 // Trailing flags parameter can be variadic
                 if ((!useActualType)
@@ -128,9 +141,6 @@ public class CallableGenerator {
                     type = generator.annotated(ArrayTypeName.of(type));
                     builder.varargs(true);
                 }
-
-                if (generic && type.equals(ClassNames.G_OBJECT))
-                    type = ClassNames.GENERIC_T;
 
                 var spec = ParameterSpec.builder(type, generator.getName());
                 builder.addParameter(spec.build());
@@ -158,6 +168,17 @@ public class CallableGenerator {
             first = false;
         }
 
+        CodeBlock genericType1 = null;
+        CodeBlock genericType2 = null;
+        if (callable.parent() instanceof RegisteredType rt && rt.generic() > 0) {
+            if (rt instanceof Class)
+                genericType1 = CodeBlock.of("new $T<>()", ClassNames.G_OBJECT_OPERATIONS);
+            else
+                genericType1 = CodeBlock.of("_operationsT");
+            if (rt.generic() == 2)
+                genericType2 = CodeBlock.of("_operationsU");
+        }
+
         // Marshal other parameters
         for (Parameter p : parameters.parameters()) {
             if (first)
@@ -166,6 +187,10 @@ public class CallableGenerator {
                 stmt.add(",$W");
 
             var generator = new TypedValueGenerator(p);
+            if (genericType1 != null)
+                generator.nativeOperations.add(genericType1);
+            if (genericType2 != null)
+                generator.nativeOperations.add(genericType2);
             var name = generator.getName();
 
             // Generate null-check. But don't null-check parameters that are
@@ -244,8 +269,10 @@ public class CallableGenerator {
                 if (!isConstructor)
                     builder.addModifiers(Modifier.STATIC);
             }
-            case Function _ ->
+            case Function f when f.static_() ->
                     builder.addModifiers(Modifier.PUBLIC, Modifier.STATIC);
+            case Function _ ->
+                    builder.addModifiers(Modifier.PUBLIC);
             case Method m -> {
                 builder.addModifiers(Modifier.PUBLIC);
                 if (m.parent() instanceof Interface)
@@ -268,7 +295,8 @@ public class CallableGenerator {
 
     public MethodSpec generateOverload() {
         boolean isConstructor = callable instanceof Constructor c && !c.isNamed();
-        boolean generic = MethodGenerator.isGeneric(callable);
+        boolean isNamedConstructor = callable instanceof Constructor c && c.isNamed();
+        boolean isFunction = callable instanceof Function f && f.static_();
         String name = MethodGenerator.getName(callable);
         boolean first = true;
 
@@ -293,15 +321,15 @@ public class CallableGenerator {
 
         // Return type
         var returnValue = callable.returnValue();
-        if (generic && returnValue.anyType().typeName().equals(ClassNames.G_OBJECT))
-            builder.returns(ClassNames.GENERIC_T);
+        if (returnValue.anyType() instanceof Type t && t.typeVariable() instanceof String tv)
+            builder.returns(TypeVariableName.get(tv));
         else if (!isConstructor) {
             var generator = new TypedValueGenerator(returnValue);
             builder.returns(generator.getAnnotatedType(true));
         }
 
         // Parameters
-        generateMethodParameters(builder, generic, false);
+        generateMethodParameters(builder, false);
 
         // Exception
         if (callable.callableAttrs().throws_())
@@ -313,6 +341,13 @@ public class CallableGenerator {
             stmt.add("this(");
         else
             stmt.add(returnValue.anyType().isVoid() ? "$L(" : "return $L(", name);
+
+        if ((isNamedConstructor || isFunction) && callable.parent() instanceof RegisteredType rt && rt.generic() > 0) {
+            stmt.add("_operationsT");
+            if (rt.generic() == 2)
+                stmt.add(", _operationsU");
+            first = false;
+        }
 
         // Set parameters
         for (Parameter p : callable.parameters().parameters()) {

@@ -138,6 +138,7 @@ public class BuilderGenerator {
                 .returns(BUILDER_B);
 
         TypedValueGenerator generator = new TypedValueGenerator(prp);
+        generator.useGenericType(false);
         CodeBlock gtype = generator.getGTypeDeclaration();
 
         // Javadoc

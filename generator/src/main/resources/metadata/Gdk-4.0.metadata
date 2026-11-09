@@ -1,0 +1,2 @@
+// Actual generic types (mostly ListModel element types)
+Display.get_monitors.*#return-value.*#type java-gi-generic-actual="Gdk.Monitor"

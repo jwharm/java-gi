@@ -26,8 +26,9 @@ import org.javagi.gobject.types.TypeCache;
 import org.gnome.gio.ListModel;
 import org.gnome.glib.Type;
 import org.gnome.gobject.*;
+import org.javagi.operations.GObjectOperations;
+import org.javagi.operations.NativeOperations;
 import org.jspecify.annotations.NullMarked;
-import org.jspecify.annotations.Nullable;
 
 /**
  * An implementation of the {@link ListModel} interface that returns the
@@ -111,10 +112,17 @@ public class ListIndexModel extends GObject implements ListModel<ListIndexModel.
      * @return a {@link ListIndex} with the requested position as its value
      */
     @Override
-    public @Nullable ListIndex getItem(int position) {
-        if (position < 0 || position >= getNItems())
-            return null;
+    public ListIndex getItem(int position) {
+        if (position < 0)
+            throw new IndexOutOfBoundsException("position " + position + "< 0");
+        if (position >= getNItems())
+            throw new IndexOutOfBoundsException("position " + position + "> " + getNItems());
         return items.get(position);
+    }
+
+    @Override
+    public NativeOperations<ListIndex> getNativeOperationsT() {
+        return new GObjectOperations<>();
     }
 
     /**
