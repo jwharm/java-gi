@@ -29,8 +29,6 @@ import static java.lang.foreign.ValueLayout.JAVA_FLOAT;
 import static java.util.Objects.requireNonNull;
 
 public class FloatOperations implements NativeOperations<Float> {
-    final static FloatOperations INSTANCE = new FloatOperations();
-
     public Float read(@Nullable MemorySegment address) {
         return address == null ? 0 : Interop.getFloat(address);
     }
@@ -39,12 +37,6 @@ public class FloatOperations implements NativeOperations<Float> {
         MemorySegment mem = requireNonNull(GLib.malloc0(JAVA_FLOAT.byteSize()));
         if (value != null)
             mem.set(JAVA_FLOAT, 0, value);
-        return mem;
-    }
-
-    public MemorySegment copy(MemorySegment address) {
-        MemorySegment mem = requireNonNull(GLib.malloc(JAVA_FLOAT.byteSize()));
-        mem.set(JAVA_FLOAT, 0, read(address));
         return mem;
     }
 

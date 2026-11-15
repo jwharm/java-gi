@@ -156,8 +156,8 @@ public class MethodGenerator {
             else if (returnValue.anyType() instanceof Type t && t.typeVariable() instanceof String tv)
                 builder.returns(TypeVariableName.get(tv));
             else {
-                if (returnValue.anyType() instanceof Type t && t.genericActual() instanceof Interface i)
-                    generator.generateTypeVariableForInterface(builder, i);
+                if (returnValue.anyType() instanceof Type t && t.requiresTypeVariableForInterface())
+                    generator.generateTypeVariableForInterface(builder, t);
                 var generator = new TypedValueGenerator(returnValue);
                 generator.useGenericType(func.parent() instanceof RegisteredType rt && rt.generic() > 0);
                 builder.returns(generator.getAnnotatedType(true));

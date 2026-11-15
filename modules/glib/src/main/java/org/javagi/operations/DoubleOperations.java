@@ -29,8 +29,6 @@ import static java.lang.foreign.ValueLayout.JAVA_DOUBLE;
 import static java.util.Objects.requireNonNull;
 
 public class DoubleOperations implements NativeOperations<Double> {
-    final static DoubleOperations INSTANCE = new DoubleOperations();
-
     public Double read(@Nullable MemorySegment address) {
         return address == null ? 0 : Interop.getDouble(address);
     }
@@ -39,12 +37,6 @@ public class DoubleOperations implements NativeOperations<Double> {
         MemorySegment mem = requireNonNull(GLib.malloc0(JAVA_DOUBLE.byteSize()));
         if (value != null)
             mem.set(JAVA_DOUBLE, 0, value);
-        return mem;
-    }
-
-    public MemorySegment copy(MemorySegment address) {
-        MemorySegment mem = requireNonNull(GLib.malloc(JAVA_DOUBLE.byteSize()));
-        mem.set(JAVA_DOUBLE, 0, read(address));
         return mem;
     }
 

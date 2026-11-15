@@ -25,18 +25,12 @@ import org.jspecify.annotations.Nullable;
 import java.lang.foreign.MemorySegment;
 
 public class TypeOperations implements NativeOperations<Type> {
-    final static TypeOperations INSTANCE = new TypeOperations();
-
     public @Nullable Type read(@Nullable MemorySegment address) {
         return address == null ? null : new Type(address.address()); // GPOINTER_TO_TYPE
     }
 
     public MemorySegment write(@Nullable Type type) {
         return type == null ? MemorySegment.NULL : MemorySegment.ofAddress(type.getValue()); // GTYPE_TO_POINTER
-    }
-
-    public MemorySegment copy(MemorySegment address) {
-        return address;
     }
 
     public void free(@Nullable MemorySegment address) {

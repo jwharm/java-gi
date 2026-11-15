@@ -20,17 +20,13 @@
 package org.javagi.operations;
 
 import org.gnome.glib.ByteArray;
-import org.gnome.gobject.GObjects;
 import org.javagi.base.TransferOwnership;
-import org.javagi.gobject.types.Types;
 import org.javagi.interop.Interop;
 import org.jspecify.annotations.Nullable;
 
 import java.lang.foreign.MemorySegment;
 
 public class GByteArrayOperations implements NativeOperations<byte[]> {
-    final static GByteArrayOperations INSTANCE = new GByteArrayOperations();
-
     public byte @Nullable [] read(@Nullable MemorySegment address) {
         if (address == null)
             return null;
@@ -40,10 +36,6 @@ public class GByteArrayOperations implements NativeOperations<byte[]> {
 
     public MemorySegment write(byte @Nullable [] data) {
         return ByteArray.takeUnowned(data).handle();
-    }
-
-    public MemorySegment copy(MemorySegment address) {
-        return GObjects.boxedCopy(Types.BYTE_ARRAY, address);
     }
 
     public void free(@Nullable MemorySegment address) {

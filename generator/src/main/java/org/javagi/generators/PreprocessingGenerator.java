@@ -222,45 +222,26 @@ public class PreprocessingGenerator extends TypedValueGenerator {
                     builder.addStatement("$T _$LPointer = _arena.allocate($Z$L)",
                             MemorySegment.class, getName(), valueLayout);
 
-                    // For inout parameters, when the value is not null, write it into the
+                    // For inout parameters, when the value is not null, copy it into the
                     // allocated memory segment.
                     if (p.direction() == Direction.INOUT) {
                         builder.beginControlFlow("if (" + nullCheck + ")");
                         Callable copyFunc = target instanceof StandardLayoutType slt ? slt.copyFunction() : null;
 
-                        // Marshal GList, GHashTable, GValue and GClosure
-                        if (target != null
-                                && (target.checkIsGList() || target.checkIsGHashTable() || target.checkIsGValue() || target.checkIsGClosure())) {
-                            builder.addStatement("_$LPointer.set($Z$T.ADDRESS, 0, $L)",
-                                    getName(),
-                                    ValueLayout.class,
-                                    marshalJavaToNative(CodeBlock.of(identifier)));
-                        }
-
                         // Boxed copy
-                        else if (target != null
-                                && copyFunc == null
-                                && valueLayout.toString().endsWith(".getMemoryLayout()")) {
-                            builder.addStatement("_$1LPointer.set($2T.ADDRESS, 0, $3T.copy($4T.getType(), $1L.get(), "
-                                            + "$5T.getMemoryLayout().byteSize()))",
-                                    getName(),
-                                    ValueLayout.class,
-                                    ClassNames.BOXED_UTIL,
-                                    target.typeName(),
-                                    v.anyType().typeName());
-                        }
+                        if (target != null && copyFunc == null && valueLayout.toString().endsWith(".getMemoryLayout()"))
+                            builder.addStatement("_$1LPointer.set($2T.ADDRESS, 0, $3T.copy($4T.getType(), $1L.get(), $5T.getMemoryLayout().byteSize()))",
+                                    getName(), ValueLayout.class, ClassNames.BOXED_UTIL, target.typeName(), v.anyType().typeName());
 
                         // Call the copy-function
-                        else if (copyFunc != null) {
+                        else if (copyFunc != null)
                             builder.addStatement("_$1LPointer.set($2T.ADDRESS, 0, $1L.get().$3L().handle())",
                                     getName(), ValueLayout.class, toJavaIdentifier(copyFunc.name()));
-                        }
 
                         // Run regular marshaling code
-                        else {
+                        else
                             builder.addStatement("_$LPointer.set($Z$L, 0, $L)",
                                     getName(), valueLayout, marshalJavaToNative(CodeBlock.of(identifier)));
-                        }
 
                         builder.endControlFlow();
                     }

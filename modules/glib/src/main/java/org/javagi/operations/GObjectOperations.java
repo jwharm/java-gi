@@ -26,7 +26,6 @@ import org.jspecify.annotations.Nullable;
 import java.lang.foreign.MemorySegment;
 
 import static java.lang.foreign.MemorySegment.NULL;
-import static java.util.Objects.requireNonNull;
 
 public class GObjectOperations<B extends GObject> implements NativeOperations<B> {
     @SuppressWarnings("unchecked")
@@ -35,11 +34,11 @@ public class GObjectOperations<B extends GObject> implements NativeOperations<B>
     }
 
     public MemorySegment write(@Nullable GObject value) {
-        return value == null ? NULL : value.ref().handle();
+        return value == null ? NULL : value.handle();
     }
 
-    public MemorySegment copy(MemorySegment address) {
-        return requireNonNull(read(address)).ref().handle();
+    public MemorySegment copy(@Nullable GObject value) {
+        return value == null ? NULL : value.ref().handle();
     }
 
     public void free(@Nullable MemorySegment address) {

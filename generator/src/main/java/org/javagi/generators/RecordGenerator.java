@@ -68,6 +68,8 @@ public class RecordGenerator extends RegisteredTypeGenerator {
 
         if (outerClass instanceof Class c && c.generic() == 1)
             builder.addTypeVariable(ClassNames.GENERIC_T_GOBJECT);
+        else if (rec.generic() > 0 && rec.genericExtendsGObject())
+            builder.addTypeVariable(ClassNames.GENERIC_T_GOBJECT);
         else if (rec.generic() > 0)
             builder.addTypeVariable(ClassNames.GENERIC_T);
         if (rec.generic() == 2)

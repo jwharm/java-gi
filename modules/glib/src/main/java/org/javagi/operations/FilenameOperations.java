@@ -27,11 +27,8 @@ import org.jspecify.annotations.Nullable;
 import java.lang.foreign.MemorySegment;
 
 import static java.lang.foreign.MemorySegment.NULL;
-import static java.util.Objects.requireNonNull;
 
 public class FilenameOperations implements NativeOperations<Filename> {
-    final static FilenameOperations INSTANCE = new FilenameOperations();
-
     public @Nullable Filename read(@Nullable MemorySegment address) {
         if (address == null)
             return null;
@@ -41,11 +38,6 @@ public class FilenameOperations implements NativeOperations<Filename> {
 
     public MemorySegment write(@Nullable Filename value) {
         return value == null ? NULL : Interop.allocate(value.toString(), Interop.mallocAllocator());
-    }
-
-    public MemorySegment copy(MemorySegment address) {
-        Filename filename = requireNonNull(read(address));
-        return Interop.mallocAllocator().allocateFrom(filename.toString());
     }
 
     public void free(@Nullable MemorySegment address) {

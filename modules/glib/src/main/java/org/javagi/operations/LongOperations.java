@@ -29,8 +29,6 @@ import static java.lang.foreign.ValueLayout.*;
 import static java.util.Objects.requireNonNull;
 
 public class LongOperations implements NativeOperations<Long> {
-    final static LongOperations INSTANCE = new LongOperations();
-
     public Long read(@Nullable MemorySegment address) {
         return address == null ? 0 : Interop.getLong(address);
     }
@@ -39,12 +37,6 @@ public class LongOperations implements NativeOperations<Long> {
         MemorySegment mem = requireNonNull(GLib.malloc0(JAVA_LONG.byteSize()));
         if (value != null)
             mem.set(JAVA_LONG, 0, value);
-        return mem;
-    }
-
-    public MemorySegment copy(MemorySegment address) {
-        MemorySegment mem = requireNonNull(GLib.malloc(JAVA_LONG.byteSize()));
-        mem.set(JAVA_LONG, 0, read(address));
         return mem;
     }
 

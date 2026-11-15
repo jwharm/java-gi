@@ -39,7 +39,7 @@ public class FlagsOperations<B extends Enum<B>> implements NativeOperations<Set<
         this.type = TypeCache.getType(cls);
     }
 
-    public Set<@Nullable B> read(@Nullable MemorySegment address) {
+    public @Nullable Set<B> read(@Nullable MemorySegment address) {
         @SuppressWarnings("unchecked")
         var constructor = (Function<Integer, Set<B>>) requireNonNull(TypeCache.getEnumConstructor(type));
         if (address == null)
@@ -51,12 +51,6 @@ public class FlagsOperations<B extends Enum<B>> implements NativeOperations<Set<
         MemorySegment mem = requireNonNull(GLib.malloc0(JAVA_INT.byteSize()));
         if (flags != null && !flags.isEmpty())
             mem.set(JAVA_INT, 0, Interop.enumSetToInt(flags));
-        return mem;
-    }
-
-    public MemorySegment copy(MemorySegment address) {
-        MemorySegment mem = requireNonNull(GLib.malloc(JAVA_INT.byteSize()));
-        mem.set(JAVA_INT, 0, Interop.getInteger(address));
         return mem;
     }
 

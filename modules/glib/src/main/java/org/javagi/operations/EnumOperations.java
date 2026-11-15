@@ -56,12 +56,6 @@ public class EnumOperations<B extends Enum<B>> implements NativeOperations<B> {
         return mem;
     }
 
-    public MemorySegment copy(MemorySegment address) {
-        MemorySegment mem = requireNonNull(GLib.malloc(JAVA_INT.byteSize()));
-        mem.set(JAVA_INT, 0, Interop.getInteger(address));
-        return mem;
-    }
-
     public void free(@Nullable MemorySegment address) {
         GLib.free(address);
     }

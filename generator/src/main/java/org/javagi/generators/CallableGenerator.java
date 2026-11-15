@@ -30,6 +30,7 @@ import java.lang.foreign.MemorySegment;
 import java.lang.foreign.ValueLayout;
 import java.util.*;
 
+import static java.util.Objects.requireNonNull;
 import static org.javagi.util.Conversions.getValueLayout;
 import static java.util.function.Predicate.not;
 import static org.javagi.util.Conversions.nullable;
@@ -48,9 +49,21 @@ public class CallableGenerator {
     }
 
     // Add a type variable <M extends GObject & {InterfaceName}> to the method declaration
-    void generateTypeVariableForInterface(MethodSpec.Builder builder, Interface i) {
+    void generateTypeVariableForInterface(MethodSpec.Builder builder, Type t) {
         if (hasTypeVariableForInterface)
             return;
+        Interface i = null;
+        if (t.genericActual() instanceof Interface actual) {
+            i = actual;
+        } else {
+            for (AnyType anyType : t.anyTypes()) {
+                if (anyType instanceof Type elemType && elemType.lookup() instanceof Interface actual) {
+                    i = actual;
+                    break;
+                }
+            }
+        }
+        requireNonNull(i);
         builder.addTypeVariable(TypeVariableName.get(
                 "M", i.prerequisiteBaseClass().typeName(), i.typeName()));
         hasTypeVariableForInterface = true;
@@ -130,8 +143,8 @@ public class CallableGenerator {
                 var generator = new TypedValueGenerator(p);
                 generator.useGenericType(callable.parent() instanceof RegisteredType rt && rt.generic() > 0);
                 var type = generator.getAnnotatedType(useActualType);
-                if (p.anyType() instanceof Type t && t.genericActual() instanceof Interface i)
-                    generateTypeVariableForInterface(builder, i);
+                if (p.anyType() instanceof Type t && t.requiresTypeVariableForInterface())
+                    generateTypeVariableForInterface(builder, t);
 
                 // Trailing flags parameter can be variadic
                 if ((!useActualType)
@@ -171,7 +184,7 @@ public class CallableGenerator {
         CodeBlock genericType1 = null;
         CodeBlock genericType2 = null;
         if (callable.parent() instanceof RegisteredType rt && rt.generic() > 0) {
-            if (rt instanceof Class)
+            if (rt.genericExtendsGObject())
                 genericType1 = CodeBlock.of("new $T<>()", ClassNames.G_OBJECT_OPERATIONS);
             else
                 genericType1 = CodeBlock.of("_operationsT");
@@ -196,10 +209,6 @@ public class CallableGenerator {
             // Generate null-check. But don't null-check parameters that are
             // hidden from the Java API, or primitive values
             boolean nullCheck = generator.checkNull();
-
-            // Always translate a `null` GList/GSlist to native NULL
-            if (p.anyType() instanceof Type t && t.checkIsGList())
-                nullCheck = true;
 
             if (nullCheck)
                 stmt.add("($1T) ($2L == null ? $1T.NULL : ", MemorySegment.class, name);
@@ -326,6 +335,8 @@ public class CallableGenerator {
         else if (!isConstructor) {
             var generator = new TypedValueGenerator(returnValue);
             builder.returns(generator.getAnnotatedType(true));
+            if (returnValue.anyType() instanceof Type t && t.requiresTypeVariableForInterface())
+                generateTypeVariableForInterface(builder, t);
         }
 
         // Parameters

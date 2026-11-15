@@ -26,18 +26,12 @@ import java.lang.foreign.MemorySegment;
 import static java.lang.foreign.MemorySegment.NULL;
 
 public class IntegerOperations implements NativeOperations<Integer> {
-    final static IntegerOperations INSTANCE = new IntegerOperations();
-
     public Integer read(@Nullable MemorySegment address) {
         return address == null ? 0 : (int) address.address(); // GPOINTER_TO_INT
     }
 
     public MemorySegment write(@Nullable Integer value) {
         return value == null ? NULL : MemorySegment.ofAddress(value.longValue()); // GINT_TO_POINTER
-    }
-
-    public MemorySegment copy(MemorySegment address) {
-        return address;
     }
 
     public void free(@Nullable MemorySegment address) {

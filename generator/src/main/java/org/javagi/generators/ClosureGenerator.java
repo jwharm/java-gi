@@ -115,6 +115,10 @@ public class ClosureGenerator {
     MethodSpec generateUpcallMethod(String methodName, String name, String methodToInvoke, boolean longAsInt) {
         MethodSpec.Builder upcall = MethodSpec.methodBuilder(name);
 
+        // Type variable <M extends GObject & {Interface}>
+        if (returnValue.anyType() instanceof Type t && t.requiresTypeVariableForInterface())
+            generator.generateTypeVariableForInterface(upcall, t);
+
         // Method return type
         boolean returnsVoid = returnValue.anyType().isVoid();
         if (returnsVoid)
@@ -206,7 +210,7 @@ public class ClosureGenerator {
         }
         invoke.add(methodToInvoke)
               .add("(")
-              .add(marshalParameters(methodToInvoke, longAsInt))
+              .add(marshalParameters(upcall, methodToInvoke, longAsInt))
               .add(")");
         upcall.addStatement(invoke.build());
 
@@ -279,7 +283,7 @@ public class ClosureGenerator {
                 || p.isArrayLengthParameter();
     }
 
-    private CodeBlock marshalParameters(String methodToInvoke, boolean longAsInt) {
+    private CodeBlock marshalParameters(MethodSpec.Builder upcallBuilder, String methodToInvoke, boolean longAsInt) {
         CodeBlock.Builder stmt = CodeBlock.builder();
 
         if (closure.parameters() == null)
@@ -329,9 +333,12 @@ public class ClosureGenerator {
                 continue;
             }
 
-            if (p.anyType() instanceof Type t && t.typeVariable() instanceof String tv) {
-                stmt.add("_operations$L.read($L)", tv, toJavaIdentifier(p.name()));
-                continue;
+            if (p.anyType() instanceof Type t) {
+                if (t.typeVariable() instanceof String tv) {
+                    stmt.add("_operations$L.read($L)", tv, toJavaIdentifier(p.name()));
+                    continue;
+                } else if (t.requiresTypeVariableForInterface())
+                    generator.generateTypeVariableForInterface(upcallBuilder, t);
             }
 
             // Invoking a method using reflection calls Method.invoke() which is

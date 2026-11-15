@@ -29,8 +29,6 @@ import static java.lang.foreign.ValueLayout.JAVA_INT;
 import static java.util.Objects.requireNonNull;
 
 public class BooleanOperations implements NativeOperations<Boolean> {
-    final static BooleanOperations INSTANCE = new BooleanOperations();
-
     public Boolean read(@Nullable MemorySegment address) {
         return address != null && Interop.getBoolean(address);
     }
@@ -39,12 +37,6 @@ public class BooleanOperations implements NativeOperations<Boolean> {
         MemorySegment mem = requireNonNull(GLib.malloc0(JAVA_INT.byteSize()));
         if (value != null && value)
             mem.set(JAVA_INT, 0, 1);
-        return mem;
-    }
-
-    public MemorySegment copy(MemorySegment address) {
-        MemorySegment mem = requireNonNull(GLib.malloc(JAVA_INT.byteSize()));
-        mem.set(JAVA_INT, 0, read(address) ? 1 : 0);
         return mem;
     }
 

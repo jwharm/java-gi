@@ -24,6 +24,7 @@ import org.javagi.configuration.ClassNames;
 import org.javagi.gir.*;
 import org.javagi.gir.Class;
 import org.javagi.gir.Record;
+import org.javagi.util.NativeOperations;
 
 import javax.lang.model.element.Modifier;
 import java.lang.foreign.Arena;
@@ -88,10 +89,6 @@ class TypedValueGenerator {
                 return true;
         }
 
-        // A NULL GList is just empty
-        if (type != null && type.checkIsGList())
-            return false;
-
         // It is nullable when it is not a primitive type
         return ! (type != null
                     && !type.isPointer()
@@ -136,10 +133,6 @@ class TypedValueGenerator {
                 return false;
         }
 
-        // A NULL GList is just empty
-        if (type != null && type.checkIsGList())
-            return false;
-
         // All pointer types are nullable by default, except for GError**, but
         // that parameter is hidden from the Java api anyway.
         if (type != null && type.isPointer())
@@ -149,10 +142,8 @@ class TypedValueGenerator {
         return ! (type != null
                 && !type.isPointer()
                 && (type.isPrimitive()
-                || (target instanceof Alias a
-                && a.anyType() instanceof Type t
-                && t.isPrimitive())
-                || target instanceof EnumType));
+                    || (target instanceof Alias a && a.anyType() instanceof Type t && t.isPrimitive())
+                    || target instanceof EnumType));
     }
 
     TypeName annotated(TypeName typeName) {
@@ -221,6 +212,8 @@ class TypedValueGenerator {
         // Add generic type parameters
         if (genericType && typeName instanceof ClassName className) {
             typeName = switch (target) {
+                case RegisteredType rt when rt.generic() == 1 && rt.genericExtendsGObject() ->
+                        ParameterizedTypeName.get(className, ClassNames.GENERIC_T_GOBJECT);
                 case Record r when r.generic() == 1 ->
                         ParameterizedTypeName.get(className, ClassNames.GENERIC_T);
                 case Record r when r.generic() == 2 ->
@@ -229,10 +222,6 @@ class TypedValueGenerator {
                         ParameterizedTypeName.get(className, ClassNames.GENERIC_T);
                 case Callback cb when cb.generic() == 2 ->
                         ParameterizedTypeName.get(className, ClassNames.GENERIC_T, ClassNames.GENERIC_U);
-                case Class c when c.generic() > 0 ->
-                        ParameterizedTypeName.get(className, ClassNames.GENERIC_T_GOBJECT);
-                case Interface i when i.generic() > 0 ->
-                        ParameterizedTypeName.get(className, ClassNames.GENERIC_T_GOBJECT);
                 case null, default -> typeName;
             };
         }
@@ -536,23 +525,16 @@ class TypedValueGenerator {
             return CodeBlock.of("_operations$L.read($L)", tv, identifier);
 
         // Generate constructor call for GList/GSList with generic element types
-        if (target != null && type.anyTypes().size() == 1
-                && type.anyTypes().getFirst().name() != null) {
+        if (target != null && type.anyTypes().size() == 1 && type.anyTypes().getFirst().name() != null) {
             var elemType = type.anyTypes().getFirst();
 
             // Use TypeReference<> when the list element itself is a generic type
-            if (elemType.isGeneric())
-                // TODO: Transfer ownership
-//                return CodeBlock.of("new $T(new $T<$T>() {}, $T.$L, $L)",
-//                        type.typeName(), ClassNames.TYPE_REFERENCE, elemType.typeName().box(), ClassNames.TRANSFER_OWNERSHIP, transferOwnership, identifier);
+            if (elemType.generic() > 0)
                 return CodeBlock.of("new $T(new $T<$T>() {}, $L)",
                         type.typeName(), ClassNames.TYPE_REFERENCE, elemType.typeName().box(), identifier);
             else
-                // TODO: Transfer ownership
-//                return CodeBlock.of("new $T($T.class, $T.$L, $L)",
-//                        type.typeName(), elemType.typeName(), ClassNames.TRANSFER_OWNERSHIP, transferOwnership, identifier);
-                return CodeBlock.of("new $T($T.class, $L)",
-                        type.typeName(), elemType.typeName(), identifier);
+                return CodeBlock.of("new $T($L, $L)",
+                        type.typeName(), NativeOperations.getNativeOperationsConstructor(elemType), identifier);
         }
 
         if (target != null && target.checkIsGBytes())
@@ -570,7 +552,7 @@ class TypedValueGenerator {
             var valueType = type.anyTypes().getLast();
 
             // Use TypeReference<> when the list element itself is a generic type
-            if (keyType.isGeneric() || valueType.isGeneric())
+            if (keyType.generic() > 0 || valueType.generic() > 0)
                 return CodeBlock.of("new $1T(new $2T<$3T>() {}, new $2T<$4T>() {}, $5L)",
                         type.typeName(), ClassNames.TYPE_REFERENCE, keyType.typeName().box(), valueType.typeName().box(), identifier);
             else
@@ -765,11 +747,9 @@ class TypedValueGenerator {
             if (rt.checkIsGString())
                 return CodeBlock.of("$T.GSTRING", ClassNames.TYPES);
 
-            if (rt.checkIsGHashTable())
-                return CodeBlock.of("$T.HASH_TABLE", ClassNames.TYPES);
-
             if (rt.getTypeFunc() != null)
-                return CodeBlock.of("$T.getType()", type.typeName());
+                // Use the raw TypeName: "Foo<Bar, Baz>.getType()" doesn't compile
+                return CodeBlock.of("$T.getType()", type.rawTypeName());
         }
 
         if (type.typeName().equals(ClassNames.G_TYPE))
@@ -844,23 +824,15 @@ class TypedValueGenerator {
                 setValue = "setPointer";
             else if (type.typeName().equals(ClassNames.G_OBJECT))
                 setValue = "setObject";
-            else if (type.checkIsGList())
-                setValue = "setPointer";
         }
 
         if (setValue == null) {
             RegisteredType rt = target instanceof Alias a ? a.lookup() : target;
-
             if (rt != null) {
                 if (rt instanceof Class cls && cls.isInstanceOf("GObject", "ParamSpec"))
                     setValue = "setParam";
-
                 else if (rt.javaType().equals("org.gnome.glib.Variant"))
                     setValue = "setVariant";
-
-                else if (rt.checkIsGBytes() || rt.checkIsGString() || rt.checkIsGHashTable())
-                    setValue = "setBoxed";
-
                 else if (rt instanceof Record r && r.getTypeFunc() != null)
                     setValue = "setBoxed";
             }

@@ -58,6 +58,20 @@ public final class Type extends GirElement implements AnyType, TypeReference {
         return filter(children(), AnyType.class);
     }
 
+    @Override
+    public int generic() {
+        if (!anyTypes().isEmpty())
+            return anyTypes().size();
+
+        if (typeVariable() != null || genericActual() != null)
+            return 1;
+
+        if (lookup() instanceof RegisteredType rt)
+            return rt.generic();
+
+        return 0;
+    }
+
     public String typeVariable() {
         return attr("java-gi-type-variable");
     }
@@ -77,11 +91,15 @@ public final class Type extends GirElement implements AnyType, TypeReference {
         if (typeVariable() instanceof String tv)
             return TypeVariableName.get(tv);
 
+        return rawTypeName();
+    }
+
+    public TypeName rawTypeName() {
         String javaBaseType = toJavaBaseType(name());
         return switch(javaBaseType) {
             case "void" -> TypeName.VOID;
             case "boolean", "byte", "char", "double", "float",
-                    "int", "long", "short" -> primitiveTypeName(javaBaseType);
+                 "int", "long", "short" -> primitiveTypeName(javaBaseType);
             case "String" -> TypeName.get(String.class);
             case "org.javagi.base.Filename" -> ClassNames.FILENAME;
             case "java.lang.foreign.MemorySegment" -> TypeName.get(MemorySegment.class);
@@ -106,7 +124,11 @@ public final class Type extends GirElement implements AnyType, TypeReference {
         int i = 0;
         for (var anyType : anyTypes()) {
             if (anyType instanceof Type t) {
-                elements[i++] = t.typeName().box();
+                if (t.lookup() instanceof Interface)
+                    // Use <M> TypeVariable
+                    elements[i++] = TypeVariableName.get("M");
+                else
+                    elements[i++] = t.typeName().box();
             } else if (anyType instanceof Array a && "GLib.ByteArray".equals(a.name())) {
                 // A list of GByteArray is a List<byte[]>
                 TypeName byteArray = ArrayTypeName.of(byte.class);
@@ -118,6 +140,16 @@ public final class Type extends GirElement implements AnyType, TypeReference {
             }
         }
         return ParameterizedTypeName.get(rawType, elements);
+    }
+
+    public boolean requiresTypeVariableForInterface() {
+        if (genericActual() instanceof Interface)
+            return true;
+        for (AnyType anyType : anyTypes()) {
+            if (anyType instanceof Type elemType && elemType.lookup() instanceof Interface)
+                return true;
+        }
+        return false;
     }
 
     @Override
@@ -155,10 +187,6 @@ public final class Type extends GirElement implements AnyType, TypeReference {
         return name() != null && List.of("glong", "gulong", "long", "unsigned long").contains(name());
     }
 
-    public boolean isInt32() {
-        return "int".equals(toJavaBaseType(name()));
-    }
-
     public boolean isPointer() {
         String cType = cType();
         return cType != null
@@ -180,16 +208,6 @@ public final class Type extends GirElement implements AnyType, TypeReference {
     public boolean checkIsGObject() {
         RegisteredType target = lookup();
         return target != null && target.checkIsGObject();
-    }
-
-    public boolean checkIsGList() {
-        RegisteredType target = lookup();
-        return target != null && target.checkIsGList();
-    }
-
-    public boolean checkIsGHashTable() {
-        RegisteredType target = lookup();
-        return target != null && target.checkIsGHashTable();
     }
 
     public boolean isActuallyAnArray() {

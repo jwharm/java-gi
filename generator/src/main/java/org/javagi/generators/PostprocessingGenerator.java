@@ -196,7 +196,6 @@ public class PostprocessingGenerator extends TypedValueGenerator {
     // * Only for return values and out-parameters
     // * Exclude foreign types
     // * GBytes and GString have their own postprocessing
-    // * GList/GSList have their own cleaner
     // * GTypeInstance/Class/Interface are special cases
     private void takeOwnership(MethodSpec.Builder builder) {
         if (v instanceof Parameter p && !p.isOutParameter())
@@ -206,7 +205,7 @@ public class PostprocessingGenerator extends TypedValueGenerator {
             return;
 
         if (target instanceof Record r
-                && (r.foreign() || r.checkIsGBytes() || r.checkIsGString() || r.checkIsGList()))
+                && (r.foreign() || r.checkIsGBytes() || r.checkIsGString()))
             return;
 
         if (List.of("GTypeInstance", "GTypeClass", "GTypeInterface").contains(target.cType()))

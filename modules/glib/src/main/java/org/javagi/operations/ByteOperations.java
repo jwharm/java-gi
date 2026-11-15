@@ -29,8 +29,6 @@ import static java.lang.foreign.ValueLayout.JAVA_BYTE;
 import static java.util.Objects.requireNonNull;
 
 public class ByteOperations implements NativeOperations<Byte> {
-    final static ByteOperations INSTANCE = new ByteOperations();
-
     public Byte read(@Nullable MemorySegment address) {
         return address == null ? 0 : Interop.getByte(address);
     }
@@ -39,12 +37,6 @@ public class ByteOperations implements NativeOperations<Byte> {
         MemorySegment mem = requireNonNull(GLib.malloc0(1));
         if (value != null)
             mem.set(JAVA_BYTE, 0, value);
-        return mem;
-    }
-
-    public MemorySegment copy(MemorySegment address) {
-        MemorySegment mem = requireNonNull(GLib.malloc(1));
-        mem.set(JAVA_BYTE, 0, read(address));
         return mem;
     }
 

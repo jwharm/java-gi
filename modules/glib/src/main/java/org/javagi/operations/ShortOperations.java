@@ -29,8 +29,6 @@ import static java.lang.foreign.ValueLayout.JAVA_SHORT;
 import static java.util.Objects.requireNonNull;
 
 public class ShortOperations implements NativeOperations<Short> {
-    final static ShortOperations INSTANCE = new ShortOperations();
-
     public Short read(@Nullable MemorySegment address) {
         return address == null ? 0 : Interop.getShort(address);
     }
@@ -39,12 +37,6 @@ public class ShortOperations implements NativeOperations<Short> {
         MemorySegment mem = requireNonNull(GLib.malloc0(JAVA_SHORT.byteSize()));
         if (value != null)
             mem.set(JAVA_SHORT, 0, value);
-        return mem;
-    }
-
-    public MemorySegment copy(MemorySegment address) {
-        MemorySegment mem = requireNonNull(GLib.malloc(JAVA_SHORT.byteSize()));
-        mem.set(JAVA_SHORT, 0, read(address));
         return mem;
     }
 

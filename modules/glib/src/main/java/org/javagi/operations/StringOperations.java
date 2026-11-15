@@ -25,22 +25,13 @@ import org.jspecify.annotations.Nullable;
 
 import java.lang.foreign.MemorySegment;
 
-import static java.util.Objects.requireNonNull;
-
 public class StringOperations implements NativeOperations<String> {
-    final static StringOperations INSTANCE = new StringOperations();
-
     public @Nullable String read(@Nullable MemorySegment address) {
         return address == null ? null : Interop.getString(address);
     }
 
     public MemorySegment write(@Nullable String value) {
         return Interop.allocate(value, Interop.mallocAllocator());
-    }
-
-    public MemorySegment copy(MemorySegment address) {
-        String string = requireNonNull(read(address));
-        return Interop.mallocAllocator().allocateFrom(string);
     }
 
     public void free(@Nullable MemorySegment address) {

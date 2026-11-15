@@ -29,8 +29,6 @@ import static java.lang.foreign.ValueLayout.JAVA_CHAR;
 import static java.util.Objects.requireNonNull;
 
 public class CharacterOperations implements NativeOperations<Character> {
-    final static CharacterOperations INSTANCE = new CharacterOperations();
-
     public Character read(@Nullable MemorySegment address) {
         return address == null ? 0 : Interop.getCharacter(address);
     }
@@ -39,12 +37,6 @@ public class CharacterOperations implements NativeOperations<Character> {
         MemorySegment mem = requireNonNull(GLib.malloc0(JAVA_CHAR.byteSize()));
         if (value != null)
             mem.set(JAVA_CHAR, 0, value);
-        return mem;
-    }
-
-    public MemorySegment copy(MemorySegment address) {
-        MemorySegment mem = requireNonNull(GLib.malloc(JAVA_CHAR.byteSize()));
-        mem.set(JAVA_CHAR, 0, read(address));
         return mem;
     }
 

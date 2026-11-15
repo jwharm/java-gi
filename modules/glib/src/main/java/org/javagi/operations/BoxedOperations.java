@@ -47,11 +47,11 @@ public class BoxedOperations<B extends Proxy> implements NativeOperations<B> {
     }
 
     public MemorySegment write(@Nullable B value) {
-        return value == null ? NULL : copy(value.handle());
+        return value == null ? NULL : value.handle();
     }
 
-    public MemorySegment copy(MemorySegment address) {
-        return requireNonNull(BoxedUtil.copy(type, read(address), 0));
+    public MemorySegment copy(@Nullable B value) {
+        return value == null ? NULL : requireNonNull(BoxedUtil.copy(type, read(value.handle()), 0));
     }
 
     public void free(@Nullable MemorySegment address) {

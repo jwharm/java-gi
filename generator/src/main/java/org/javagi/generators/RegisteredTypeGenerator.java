@@ -138,7 +138,7 @@ public class RegisteredTypeGenerator {
                     """, name())
                 .addParameter(MemorySegment.class, "address");
 
-        if (rt.generic() == 1 && rt instanceof Class)
+        if (rt.generic() == 1 && rt.genericExtendsGObject())
             builder.addStatement("this(new $T(), address)",
                     ClassNames.G_OBJECT_OPERATIONS);
         else if (rt.generic() == 1)

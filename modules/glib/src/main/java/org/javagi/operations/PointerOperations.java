@@ -26,12 +26,9 @@ import java.lang.foreign.MemorySegment;
 
 import static java.lang.foreign.MemorySegment.NULL;
 import static java.lang.foreign.ValueLayout.ADDRESS;
-import static java.lang.foreign.ValueLayout.JAVA_INT;
 import static java.util.Objects.requireNonNull;
 
 public class PointerOperations implements NativeOperations<MemorySegment> {
-    final static PointerOperations INSTANCE = new PointerOperations();
-
     public MemorySegment read(@Nullable MemorySegment address) {
         return address == null ? NULL : address.get(ADDRESS, 0);
     }
@@ -39,12 +36,6 @@ public class PointerOperations implements NativeOperations<MemorySegment> {
     public MemorySegment write(@Nullable MemorySegment value) {
         MemorySegment mem = requireNonNull(GLib.malloc(ADDRESS.byteSize()));
         mem.set(ADDRESS, 0, value == null ? NULL : value);
-        return mem;
-    }
-
-    public MemorySegment copy(MemorySegment address) {
-        MemorySegment mem = requireNonNull(GLib.malloc(JAVA_INT.byteSize()));
-        mem.set(ADDRESS, 0, read(address));
         return mem;
     }
 

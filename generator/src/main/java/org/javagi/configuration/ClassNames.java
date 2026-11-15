@@ -25,14 +25,14 @@ import org.javagi.javapoet.TypeVariableName;
 import static org.javagi.javapoet.ClassName.get;
 
 public final class ClassNames {
-    private static final String PKG_BASE                = "org.javagi.base";
-    private static final String PKG_INTEROP             = "org.javagi.interop";
-    private static final String PKG_OPERATIONS          = "org.javagi.operations";
-    private static final String PKG_GIO                 = "org.javagi.gio";
-    private static final String PKG_GOBJECT             = "org.javagi.gobject";
-    private static final String PKG_GOBJECT_ANNOTATIONS = "org.javagi.gobject.annotations";
-    private static final String PKG_GOBJECT_TYPES       = "org.javagi.gobject.types";
-    private static final String PKG_GTK_TYPES           = "org.javagi.gtk.types";
+    public static final String PKG_BASE                = "org.javagi.base";
+    public static final String PKG_INTEROP             = "org.javagi.interop";
+    public static final String PKG_OPERATIONS          = "org.javagi.operations";
+    public static final String PKG_GIO                 = "org.javagi.gio";
+    public static final String PKG_GOBJECT             = "org.javagi.gobject";
+    public static final String PKG_GOBJECT_ANNOTATIONS = "org.javagi.gobject.annotations";
+    public static final String PKG_GOBJECT_TYPES       = "org.javagi.gobject.types";
+    public static final String PKG_GTK_TYPES           = "org.javagi.gtk.types";
 
     public static final ClassName ALIAS = get(PKG_BASE, "Alias");
     public static final ClassName ENUMERATION = get(PKG_BASE, "Enumeration");
