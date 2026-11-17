@@ -24,7 +24,6 @@ import org.javagi.configuration.ClassNames;
 import org.javagi.gir.*;
 import org.javagi.gir.Class;
 import org.javagi.gir.Record;
-import org.javagi.util.NativeOperations;
 
 import javax.lang.model.element.Modifier;
 import java.lang.foreign.Arena;
@@ -524,19 +523,6 @@ class TypedValueGenerator {
         if (type.typeVariable() instanceof String tv)
             return CodeBlock.of("_operations$L.read($L)", tv, identifier);
 
-        // Generate constructor call for GList/GSList with generic element types
-        if (target != null && type.anyTypes().size() == 1 && type.anyTypes().getFirst().name() != null) {
-            var elemType = type.anyTypes().getFirst();
-
-            // Use TypeReference<> when the list element itself is a generic type
-            if (elemType.generic() > 0)
-                return CodeBlock.of("new $T(new $T<$T>() {}, $L)",
-                        type.typeName(), ClassNames.TYPE_REFERENCE, elemType.typeName().box(), identifier);
-            else
-                return CodeBlock.of("new $T($L, $L)",
-                        type.typeName(), NativeOperations.getNativeOperationsConstructor(elemType), identifier);
-        }
-
         if (target != null && target.checkIsGBytes())
             return CodeBlock.of("$T.fromGBytes($L)", ClassNames.INTEROP, identifier);
 
@@ -544,35 +530,12 @@ class TypedValueGenerator {
             return CodeBlock.of("$T.fromGString($L, $T.$L)",
                     ClassNames.INTEROP, identifier, ClassNames.TRANSFER_OWNERSHIP, transferOwnership);
 
-        // Generate constructor call for HashTable with generic types for keys and values
-        if (target != null && type.anyTypes().size() == 2
-                && type.anyTypes().getFirst().name() != null
-                && type.anyTypes().getLast().name() != null) {
-            var keyType = type.anyTypes().getFirst();
-            var valueType = type.anyTypes().getLast();
-
-            // Use TypeReference<> when the list element itself is a generic type
-            if (keyType.generic() > 0 || valueType.generic() > 0)
-                return CodeBlock.of("new $1T(new $2T<$3T>() {}, new $2T<$4T>() {}, $5L)",
-                        type.typeName(), ClassNames.TYPE_REFERENCE, keyType.typeName().box(), valueType.typeName().box(), identifier);
-            else
-                return CodeBlock.of("new $1T($2T.class, $3T.class, $4L)",
-                        type.typeName(), keyType.typeName(), valueType.typeName(), identifier);
-        }
-
         if ((target instanceof Record && !isTypeInstance && !isTypeClass)
                 || target instanceof Union
                 || target instanceof Boxed
                 || (target instanceof Alias a && a.lookup() instanceof Record)) {
-            if (target.generic() == 1)
-                return CodeBlock.of("$1T.NULL.equals($2L) ? null : new $3T(_operationsT, $2L)",
-                        MemorySegment.class, identifier, target.typeName());
-            else if (target.generic() == 2)
-                return CodeBlock.of("$1T.NULL.equals($2L) ? null : new $3T(_operationsT, _operationsU, $2L)",
-                        MemorySegment.class, identifier, target.typeName());
-            else
-                return CodeBlock.of("$1T.NULL.equals($2L) ? null : new $3T($2L)",
-                    MemorySegment.class, identifier, target.typeName());
+            return CodeBlock.of("$1T.NULL.equals($2L) ? null : new $3T($2L)",
+                MemorySegment.class, identifier, target.typeName());
         }
 
         if (target instanceof Alias a && a.isValueWrapper())

@@ -25,6 +25,7 @@ import org.javagi.configuration.ClassNames;
 import org.javagi.gir.*;
 import org.javagi.util.Conversions;
 import org.javagi.gir.Class;
+import org.javagi.util.NativeOperations;
 
 import javax.lang.model.element.Modifier;
 import java.lang.foreign.Arena;
@@ -164,15 +165,23 @@ public class MethodGenerator {
             }
         }
 
-        // Parameters for generic operations
-        if (func instanceof Constructor && func.parent() instanceof RegisteredType rt && rt.generic() > 0) {
-            builder.addParameter(
-                    ParameterizedTypeName.get(ClassNames.NATIVE_OPERATIONS, ClassNames.GENERIC_T),
-                    "_operationsT");
-            if (rt.generic() == 2)
-                builder.addParameter(
-                        ParameterizedTypeName.get(ClassNames.NATIVE_OPERATIONS, ClassNames.GENERIC_U),
-                        "_operationsU");
+        // Parameters for constructors with generic parameters
+        int genericConstructor = 0;
+        if (func instanceof Constructor
+                && func.parent() instanceof RegisteredType rt
+                && rt.generic() > 0
+                && func.parameters() != null
+                && func.parameters().parameters().stream()
+                        .map(TypedValue::anyType)
+                        .map(AnyType::generic)
+                        .anyMatch(generic -> generic > 0)) {
+            builder.addParameter(ParameterizedTypeName.get(ClassNames.TYPE_REFERENCE, ClassNames.GENERIC_T), "genericTypeT")
+                   .addStatement("$1T<T> _operationsT = $1T.createFor(genericTypeT)", ClassNames.NATIVE_OPERATIONS);
+            if (rt.generic() == 2) {
+                builder.addParameter(ParameterizedTypeName.get(ClassNames.TYPE_REFERENCE, ClassNames.GENERIC_U), "genericTypeU")
+                       .addStatement("$1T<U> _operationsU = $1T.createFor(genericTypeU)", ClassNames.NATIVE_OPERATIONS);
+            }
+            genericConstructor = rt.generic();
         }
 
         // Parameters
@@ -269,18 +278,20 @@ public class MethodGenerator {
             if (func.allocatesMemory())
                 builder.endControlFlow();
 
-            if (func.parent() instanceof RegisteredType rt && rt.generic() == 1)
-                builder.addStatement("this(_operationsT, _result)");
-            else if (func.parent() instanceof RegisteredType rt && rt.generic() == 2)
-                builder.addStatement("this(_operationsT, _operationsU, _result)");
-            else
-                builder.addStatement("this(_result)");
+            builder.addStatement("this(_result)");
+
+            // Set the generic type operations
+            if (genericConstructor > 0) {
+                builder.addStatement("this._operationsT = _operationsT");
+                if (genericConstructor == 2)
+                    builder.addStatement("this._operationsU = _operationsU");
+            }
 
             // Cache new GObject instance
             if (parent.checkIsGObject())
                 builder.addStatement("$T.put(handle(), this)", ClassNames.INSTANCE_CACHE);
 
-                // These constructors return floating references
+            // These constructors return floating references
             else if (parent instanceof Record rec && List.of("GVariant", "GClosure").contains(rec.cType())) {
                 builder.addStatement(rec.cType().equals("GVariant") ? "refSink()" : "ref().sink()")
                        .addStatement("$T.takeOwnership(this)", ClassNames.MEMORY_CLEANER)
@@ -359,6 +370,21 @@ public class MethodGenerator {
         } else {
             builder.addStatement("$T _returnValue = $L",
                     generator.getType(), generator.marshalNativeToJava(CodeBlock.of("_result"), false));
+        }
+
+        // Set the generic type operations for a returned generic instance
+        if (returnValue.anyType() instanceof Type t && t.generic() > 0 && t.lookup() instanceof Record) {
+            if (t.genericActual() instanceof RegisteredType rt)
+                builder.addStatement("_returnValue.getGenericType($T.class)", rt.typeName());
+            else if (t.typeVariable() instanceof String tv)
+                builder.addStatement("_returnValue.setNativeOperations(_operations$L)", tv);
+            else if (t.anyTypes().size() == 1)
+                builder.addStatement("_returnValue.setNativeOperations($L)",
+                        NativeOperations.getNativeOperationsConstructor(t.anyTypes().getFirst()));
+            else if (t.anyTypes().size() == 2)
+                builder.addStatement("_returnValue.setNativeOperations($L, $L)",
+                        NativeOperations.getNativeOperationsConstructor(t.anyTypes().getFirst()),
+                        NativeOperations.getNativeOperationsConstructor(t.anyTypes().getLast()));
         }
     }
 

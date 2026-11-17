@@ -138,16 +138,7 @@ public class RegisteredTypeGenerator {
                     """, name())
                 .addParameter(MemorySegment.class, "address");
 
-        if (rt.generic() == 1 && rt.genericExtendsGObject())
-            builder.addStatement("this(new $T(), address)",
-                    ClassNames.G_OBJECT_OPERATIONS);
-        else if (rt.generic() == 1)
-            builder.addStatement("this(($T<T>) new $T(), address)",
-                    ClassNames.NATIVE_OPERATIONS, ClassNames.POINTER_OPERATIONS);
-        else if (rt.generic() == 2)
-            builder.addStatement("this(($1T<T>) new $2T(), ($1T<U>) new $2T(), address)",
-                    ClassNames.NATIVE_OPERATIONS, ClassNames.POINTER_OPERATIONS);
-        else if (rt instanceof Alias
+        if (rt instanceof Alias
                 || rt instanceof Boxed
                 || (rt instanceof FieldContainer fc && (fc.opaque() || fc.hasOpaqueStructFields())))
             builder.addStatement("super(address)");
@@ -172,14 +163,21 @@ public class RegisteredTypeGenerator {
     }
 
     protected FieldSpec operationsTField() {
-        return FieldSpec.builder(
-                        ParameterizedTypeName.get(ClassNames.NATIVE_OPERATIONS, ClassNames.GENERIC_T),
-                        "_operationsT",
-                        Modifier.PRIVATE, Modifier.FINAL)
-                .build();
+        var spec = FieldSpec.builder(
+                ParameterizedTypeName.get(ClassNames.NATIVE_OPERATIONS, ClassNames.GENERIC_T),
+                "_operationsT",
+                Modifier.PRIVATE);
+        if (rt instanceof Class
+                || rt instanceof Interface
+                || (rt instanceof Record rec && rec.genericExtendsGObject())) {
+            spec.initializer(CodeBlock.of("new $T()",
+                    ParameterizedTypeName.get(ClassName.get(ClassNames.PKG_OPERATIONS, "GObjectOperations"),
+                                              ClassNames.GENERIC_T)));
+        }
+        return spec.build();
     }
 
-    protected MethodSpec operationsTMethod() {
+    protected MethodSpec getOperationsTMethod() {
         return MethodSpec.methodBuilder("getNativeOperationsT")
                 .addModifiers(Modifier.PUBLIC)
                 .returns(ParameterizedTypeName.get(ClassNames.NATIVE_OPERATIONS, ClassNames.GENERIC_T))
@@ -191,11 +189,11 @@ public class RegisteredTypeGenerator {
         return FieldSpec.builder(
                         ParameterizedTypeName.get(ClassNames.NATIVE_OPERATIONS, ClassNames.GENERIC_U),
                         "_operationsU",
-                        Modifier.PRIVATE, Modifier.FINAL)
+                        Modifier.PRIVATE)
                 .build();
     }
 
-    protected MethodSpec operationsUMethod() {
+    protected MethodSpec getOperationsUMethod() {
         return MethodSpec.methodBuilder("getNativeOperationsU")
                 .addModifiers(Modifier.PUBLIC)
                 .returns(ParameterizedTypeName.get(ClassNames.NATIVE_OPERATIONS, ClassNames.GENERIC_U))
@@ -203,68 +201,22 @@ public class RegisteredTypeGenerator {
                 .build();
     }
 
-    protected MethodSpec operationsConstructor() {
-        MethodSpec.Builder builder = MethodSpec.constructorBuilder()
-                .addModifiers(Modifier.PUBLIC);
-
-        builder.addParameter(
-                ParameterizedTypeName.get(ClassNames.NATIVE_OPERATIONS, ClassNames.GENERIC_T),
-                "_operationsT");
-        if (rt.generic() == 2)
-            builder.addParameter(
-                    ParameterizedTypeName.get(ClassNames.NATIVE_OPERATIONS, ClassNames.GENERIC_U),
-                    "_operationsU");
-        builder.addParameter(MemorySegment.class, "address");
-
-        if (rt instanceof Boxed || (rt instanceof FieldContainer fc && (fc.opaque() || fc.hasOpaqueStructFields())))
-            builder.addStatement("super(address)");
-        else
-            builder.addStatement("super($T.reinterpret(address, getMemoryLayout().byteSize()))", ClassNames.INTEROP);
-
-        builder.addStatement(("this._operationsT = _operationsT"));
-        if (rt.generic() == 2)
-            builder.addStatement(("this._operationsU = _operationsU"));
-        return builder.build();
+    protected MethodSpec setOperationsTMethod() {
+        return MethodSpec.methodBuilder("setNativeOperations")
+                .addModifiers(Modifier.PUBLIC)
+                .addParameter(ParameterizedTypeName.get(ClassNames.NATIVE_OPERATIONS, ClassNames.GENERIC_T), "t")
+                .addStatement("this._operationsT = t")
+                .build();
     }
 
-    protected MethodSpec classOperationsConstructor() {
-        MethodSpec.Builder builder = MethodSpec.constructorBuilder()
-                .addModifiers(Modifier.PUBLIC);
-
-        builder.addParameter(
-                ParameterizedTypeName.get(ClassName.get(java.lang.Class.class), ClassNames.GENERIC_T),
-                "t");
-        if (rt.generic() == 2)
-            builder.addParameter(
-                    ParameterizedTypeName.get(ClassName.get(java.lang.Class.class), ClassNames.GENERIC_U),
-                    "u");
-        builder.addParameter(MemorySegment.class, "address");
-
-        if (rt.generic() == 1)
-            builder.addStatement("this($T.createFor(t), address)", ClassNames.NATIVE_OPERATIONS);
-        else
-            builder.addStatement("this($1T.createFor(t), $1T.createFor(u), address)", ClassNames.NATIVE_OPERATIONS);
-        return builder.build();
-    }
-
-    protected MethodSpec typeReferenceOperationsConstructor() {
-        MethodSpec.Builder builder = MethodSpec.constructorBuilder()
-                .addModifiers(Modifier.PUBLIC);
-
-        builder.addParameter(
-                ParameterizedTypeName.get(ClassNames.TYPE_REFERENCE, ClassNames.GENERIC_T),
-                "t");
-        if (rt.generic() == 2)
-            builder.addParameter(
-                    ParameterizedTypeName.get(ClassNames.TYPE_REFERENCE, ClassNames.GENERIC_U),
-                    "u");
-        builder.addParameter(MemorySegment.class, "address");
-
-        if (rt.generic() == 1)
-            builder.addStatement("this($T.createFor(t), address)", ClassNames.NATIVE_OPERATIONS);
-        else
-            builder.addStatement("this($1T.createFor(t), $1T.createFor(u), address)", ClassNames.NATIVE_OPERATIONS);
-        return builder.build();
+    protected MethodSpec setOperationsTUMethod() {
+        return MethodSpec.methodBuilder("setNativeOperations")
+                .addModifiers(Modifier.PUBLIC)
+                .addParameter(ParameterizedTypeName.get(ClassNames.NATIVE_OPERATIONS, ClassNames.GENERIC_T), "t")
+                .addParameter(ParameterizedTypeName.get(ClassNames.NATIVE_OPERATIONS, ClassNames.GENERIC_U), "u")
+                .addStatement("this._operationsT = t")
+                .addStatement("this._operationsU = u")
+                .build();
     }
 
     protected MethodSpec toStringRedirect() {

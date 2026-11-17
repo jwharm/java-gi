@@ -144,11 +144,13 @@ public class ClassGenerator extends RegisteredTypeGenerator {
             builder.addType(nativeHandlesClass());
 
         if (cls.generic() > 0)
-            builder.addField(operationsTField())
-                   .addMethod(operationsTMethod())
-                   .addMethod(operationsConstructor())
-                   .addMethod(classOperationsConstructor())
-                   .addMethod(typeReferenceOperationsConstructor());
+            builder.addSuperinterface(ParameterizedTypeName.get(
+                            ClassNames.GENERIC_TYPE,
+                            ParameterizedTypeName.get(cls.typeName(), ClassNames.GENERIC_T_GOBJECT),
+                            ClassNames.GENERIC_T))
+                   .addField(operationsTField())
+                   .addMethod(getOperationsTMethod())
+                   .addMethod(setOperationsTMethod());
 
         if (cls.genericActual() != null) {
             builder.addMethod(MethodSpec.methodBuilder("getNativeOperationsT")

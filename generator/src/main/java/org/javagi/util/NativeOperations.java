@@ -43,6 +43,8 @@ public class NativeOperations {
     }
 
     public static CodeBlock getNativeOperationsConstructor(Type type) {
+        if (type.typeVariable() instanceof String tv)
+            return CodeBlock.of("_operations$L", tv);
         if (type.isPrimitive())
             return CodeBlock.of("new $T()", className(primitiveClassName(type.javaType()) + "Operations"));
         if (type.isString())
@@ -59,7 +61,7 @@ public class NativeOperations {
             return CodeBlock.of("new $T($T.class)", className("EnumOperations"), target.typeName());
         if (target instanceof Bitfield)
             return CodeBlock.of("new $T($T.class)", className("FlagsOperations"), target.typeName());
-        if (target.checkIsGObject() && target instanceof Interface)
+        if (target instanceof Interface && target.checkIsGObject())
             return CodeBlock.of("new $T()", ParameterizedTypeName.get(className("GObjectOperations"), TypeVariableName.get("M")));
         if (target.checkIsGObject())
             return CodeBlock.of("new $T()", ParameterizedTypeName.get(className("GObjectOperations"), target.typeName()));

@@ -40,6 +40,8 @@ public final class ClassNames {
     public static final ClassName FILENAME = get(PKG_BASE, "Filename");
     public static final ClassName FLOATING = get(PKG_BASE, "Floating");
     public static final ClassName FUNCTION_POINTER = get(PKG_BASE, "FunctionPointer");
+    public static final ClassName GENERIC_BI_TYPE = get(PKG_BASE, "GenericBiType");
+    public static final ClassName GENERIC_TYPE = get(PKG_BASE, "GenericType");
     public static final ClassName GERROR_EXCEPTION = get(PKG_BASE, "GErrorException");
     public static final ClassName OUT = get(PKG_BASE, "Out");
     public static final ClassName PROXY = get(PKG_BASE, "Proxy");

@@ -175,7 +175,11 @@ public final class Type extends GirElement implements AnyType, TypeReference {
     }
 
     public boolean isMemorySegment() {
-        String type = toJavaBaseType(name());
+        String type;
+        if (name() instanceof String name)
+            type = toJavaBaseType(name);
+        else
+            type = toJavaBaseType(cType());
         return "java.lang.foreign.MemorySegment".equals(type);
     }
 

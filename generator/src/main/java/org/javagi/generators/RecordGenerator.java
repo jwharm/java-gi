@@ -151,13 +151,22 @@ public class RecordGenerator extends RegisteredTypeGenerator {
 
         if (rec.generic() > 0) {
             builder.addField(operationsTField())
-                   .addMethod(operationsTMethod());
-            if (rec.generic() == 2)
-                builder.addField(operationsUField())
-                       .addMethod(operationsUMethod());
-            builder.addMethod(operationsConstructor())
-                   .addMethod(classOperationsConstructor())
-                   .addMethod(typeReferenceOperationsConstructor());
+                   .addMethod(getOperationsTMethod());
+            if (rec.generic() == 1)
+                builder.addSuperinterface(ParameterizedTypeName.get(
+                                ClassNames.GENERIC_TYPE,
+                                ParameterizedTypeName.get(rec.typeName(), ClassNames.GENERIC_T),
+                                ClassNames.GENERIC_T))
+                       .addMethod(setOperationsTMethod());
+            else if (rec.generic() == 2)
+                builder.addSuperinterface(ParameterizedTypeName.get(
+                                ClassNames.GENERIC_BI_TYPE,
+                                ParameterizedTypeName.get(rec.typeName(), ClassNames.GENERIC_T, ClassNames.GENERIC_U),
+                                ClassNames.GENERIC_T,
+                                ClassNames.GENERIC_U))
+                       .addField(operationsUField())
+                       .addMethod(getOperationsUMethod())
+                       .addMethod(setOperationsTUMethod());
         }
 
         return builder.build();
@@ -252,41 +261,13 @@ public class RecordGenerator extends RegisteredTypeGenerator {
                 .addJavadoc("Allocate a new $1T.\n", rec.typeName())
                 .addModifiers(Modifier.PUBLIC);
 
-        // Generic type
-        if (rec.generic() > 0) {
-            spec.addParameter(
-                    ParameterizedTypeName.get(ClassNames.NATIVE_OPERATIONS, ClassNames.GENERIC_T),
-                    "_operationsT");
-            if (rec.generic() == 2)
-                spec.addParameter(
-                        ParameterizedTypeName.get(ClassNames.NATIVE_OPERATIONS, ClassNames.GENERIC_U),
-                        "_operationsU");
-
-            if (arenaParameter) {
-                spec.addJavadoc("\n@param arena to control the memory allocation scope\n")
-                        .addParameter(Arena.class, "arena");
-                if (rec.generic() == 1)
-                    spec.addStatement("this(_operationsT, arena.allocate(getMemoryLayout()))");
-                else
-                    spec.addStatement("this(_operationsT, _operationsU, arena.allocate(getMemoryLayout()))");
-            } else {
-                spec.addJavadoc("The memory is allocated with {@link $T#ofAuto}.\n", Arena.class);
-                if (rec.generic() == 1)
-                    spec.addStatement("this(_operationsT, $T.ofAuto().allocate(getMemoryLayout()))", Arena.class);
-                else
-                    spec.addStatement("this(_operationsT, _operationsU, $T.ofAuto().allocate(getMemoryLayout()))", Arena.class);
-            }
-        }
-        // Not generic type
-        else {
-            if (arenaParameter)
-                spec.addJavadoc("\n@param arena to control the memory allocation scope\n")
-                        .addParameter(Arena.class, "arena")
-                        .addStatement("super(arena.allocate(getMemoryLayout()))");
-            else
-                spec.addJavadoc("The memory is allocated with {@link $T#ofAuto}.\n", Arena.class)
-                        .addStatement("super($T.ofAuto().allocate(getMemoryLayout()))", Arena.class);
-        }
+        if (arenaParameter)
+            spec.addJavadoc("\n@param arena to control the memory allocation scope\n")
+                    .addParameter(Arena.class, "arena")
+                    .addStatement("super(arena.allocate(getMemoryLayout()))");
+        else
+            spec.addJavadoc("The memory is allocated with {@link $T#ofAuto}.\n", Arena.class)
+                    .addStatement("super($T.ofAuto().allocate(getMemoryLayout()))", Arena.class);
 
         return spec.build();
     }
@@ -319,17 +300,6 @@ public class RecordGenerator extends RegisteredTypeGenerator {
                         toJavaIdentifier(f.name()))
         );
 
-        // Parameters for generic operations
-        if (rec.generic() > 0) {
-            spec.addParameter(
-                    ParameterizedTypeName.get(ClassNames.NATIVE_OPERATIONS, ClassNames.GENERIC_T),
-                    "_operationsT");
-            if (rec.generic() == 2)
-                spec.addParameter(
-                        ParameterizedTypeName.get(ClassNames.NATIVE_OPERATIONS, ClassNames.GENERIC_U),
-                        "_operationsU");
-        }
-
         if (!arenaParameter)
             spec.addStatement("$1T arena = $1T.ofAuto()", Arena.class);
         else
@@ -337,12 +307,7 @@ public class RecordGenerator extends RegisteredTypeGenerator {
                 .addParameter(Arena.class, "arena");
 
         // Allocate the new instance
-        if (rec.generic() == 0)
-            spec.addStatement("this(arena)");
-        else if (rec.generic() == 1)
-            spec.addStatement("this(_operationsT, arena)");
-        else
-            spec.addStatement("this(_operationsT, _operationsU, arena)");
+        spec.addStatement("this(arena)");
 
         // Copy the parameter values into the instance fields
         streamAccessibleFields().forEach(f -> {
