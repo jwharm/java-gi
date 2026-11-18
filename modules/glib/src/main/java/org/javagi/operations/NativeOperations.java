@@ -31,7 +31,6 @@ import org.jspecify.annotations.Nullable;
 
 import java.lang.foreign.MemorySegment;
 import java.lang.reflect.ParameterizedType;
-import java.util.Objects;
 import java.util.Set;
 
 /// This interface defines operations to perform on a datatype that Java-GI can
@@ -64,14 +63,14 @@ public interface NativeOperations<A> {
     /// Free the native memory (or decrease reference count) for a Java object
     void free(@Nullable MemorySegment address);
 
-    /// Read a Java object from native memory and return its hashcode
-    default int hashCode(@Nullable MemorySegment address) {
-        return Objects.hash(read(address));
-    }
-
     /// Create a NativeOperations instance for the requested type.
-    /// The [TypeReference] is required to specify generic type parameters.
+    /// The [TypeReference] can be used to specify generic type parameters.
     ///
+    /// @param typeRef the type to use as generic type, for example
+    ///                `new TypeRef<Set<ApplicationFlags>>() {}`
+    /// @param <E> the generic type of the returned NativeOperations for `type`
+    /// @return a NativeOperations instance for the requested type
+    /// @throws IllegalArgumentException when [E] is not a supported type.
     /// @throws IllegalArgumentException when [E] is not a supported type.
     static <E> NativeOperations<E> createFor(TypeReference<E> typeRef) {
         return createFor(typeRef.getType());
@@ -80,6 +79,10 @@ public interface NativeOperations<A> {
     /// Create a NativeOperations instance for the requested type.
     /// Use [#createFor(TypeReference)] when [E] is a generic type.
     ///
+    /// @param type the type to use as generic type, for example
+    ///             `String.class`, `int.class` or `Widget.class`
+    /// @param <E> the generic type of the returned NativeOperations for `type`
+    /// @return a NativeOperations instance for the requested type
     /// @throws IllegalArgumentException when [E] is not a supported type.
     @SuppressWarnings("unchecked") // Checked with cls.equals(), isAssignableFrom() etc
     static <E> NativeOperations<E> createFor(java.lang.reflect.Type type) {
