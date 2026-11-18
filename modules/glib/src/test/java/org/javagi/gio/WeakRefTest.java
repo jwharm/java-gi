@@ -21,7 +21,6 @@ package org.javagi.gio;
 
 import org.gnome.gio.SimpleAction;
 import org.gnome.gobject.WeakRef;
-import org.javagi.operations.GObjectOperations;
 import org.junit.jupiter.api.Test;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -35,7 +34,7 @@ public class WeakRefTest {
     public void createWeakRef() {
         SimpleAction gobject = new SimpleAction("test", null);
 
-        WeakRef<SimpleAction> weakRef = new WeakRef<>(new GObjectOperations<>());
+        WeakRef<SimpleAction> weakRef = new WeakRef<>();
         weakRef.init(gobject);
 
         SimpleAction action2 = weakRef.get();

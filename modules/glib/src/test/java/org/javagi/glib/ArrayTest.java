@@ -20,7 +20,6 @@
 package org.javagi.glib;
 
 import org.javagi.base.Out;
-import org.javagi.interop.Interop;
 import org.gnome.glib.GLib;
 import org.gnome.glib.HashTable;
 import org.junit.jupiter.api.Test;
@@ -37,14 +36,15 @@ public class ArrayTest {
      */
     @Test
     void testArray() {
-        var table = new HashTable<>(String.class, String.class);
+        var table = new HashTable<String, String>(String.class, String.class);
         for (int i = 0; i < 3; i++)
             table.insert("key" + i, "val" + i);
         var values = table.getValuesAsPtrArray();
         assertNotNull(values);
-        assertEquals(3, values.length);
+        assertEquals(3, values.readLen());
+        var list = values.asList();
         for (int i = 0; i < 3; i++) {
-            String str = requireNonNull(Interop.getString(values[i]));
+            String str = requireNonNull(list.get(i));
             assertEquals(4, str.length());
             assertTrue(str.startsWith("val"));
         }
