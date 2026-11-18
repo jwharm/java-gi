@@ -38,6 +38,7 @@ import org.javagi.base.*;
 
 import org.javagi.base.Enumeration;
 import org.javagi.gobject.annotations.Flags;
+import org.javagi.operations.NativeOperations;
 import org.jspecify.annotations.NullMarked;
 import org.jspecify.annotations.Nullable;
 
@@ -76,6 +77,10 @@ public class Interop {
 
     private static SymbolLookup symbolLookup = LINKER.defaultLookup();
 
+    private final static Map<NativeOperations<?>, MemorySegment> EQUAL_FUNC_SYMS = new HashMap<>();
+    private final static Map<NativeOperations<?>, MemorySegment> HASH_FUNC_SYMS = new HashMap<>();
+    private final static Map<NativeOperations<?>, MemorySegment> FREE_FUNC_SYMS = new HashMap<>();
+
     public static boolean longAsInt() {
         return LONG_AS_INT;
     }
@@ -89,6 +94,73 @@ public class Interop {
     public static synchronized void loadLibrary(String name) {
         symbolLookup = LibLoad.loadLibrary(name, Arena.global())
                 .or(symbolLookup);
+    }
+
+    public static int equalFunc(NativeOperations<?> operations, MemorySegment a, MemorySegment b) {
+        return Objects.equals(operations.read(a), operations.read(b)) ? 1 : 0;
+    }
+
+    public static MemorySegment getEqualFunc(NativeOperations<?> operations) {
+        MemorySegment sym = EQUAL_FUNC_SYMS.get(operations);
+        if (sym == null) {
+            MethodType mtype = MethodType.methodType(int.class,
+                    NativeOperations.class, MemorySegment.class, MemorySegment.class);
+            FunctionDescriptor fdesc = FunctionDescriptor.of(JAVA_INT, ADDRESS, ADDRESS);
+            try {
+                MethodHandle handle = MethodHandles.lookup()
+                        .findStatic(Interop.class, "equalFunc", mtype)
+                        .bindTo(operations);
+                sym = Linker.nativeLinker().upcallStub(handle, fdesc, Arena.global());
+                EQUAL_FUNC_SYMS.put(operations, sym);
+            } catch (NoSuchMethodException | IllegalAccessException e) {
+                throw new RuntimeException(e);
+            }
+        }
+        return sym;
+    }
+
+    public static int hashFunc(NativeOperations<?> operations, MemorySegment key) {
+        return Objects.hashCode(operations.read(key));
+    }
+
+    public static MemorySegment getHashFunc(NativeOperations<?> operations) {
+        MemorySegment sym = HASH_FUNC_SYMS.get(operations);
+        if (sym == null) {
+            MethodType mtype = MethodType.methodType(int.class, NativeOperations.class, MemorySegment.class);
+            FunctionDescriptor fdesc = FunctionDescriptor.of(JAVA_INT, ADDRESS);
+            try {
+                MethodHandle handle = MethodHandles.lookup()
+                        .findStatic(Interop.class, "hashFunc", mtype)
+                        .bindTo(operations);
+                sym = Linker.nativeLinker().upcallStub(handle, fdesc, Arena.global());
+                HASH_FUNC_SYMS.put(operations, sym);
+            } catch (NoSuchMethodException | IllegalAccessException e) {
+                throw new RuntimeException(e);
+            }
+        }
+        return sym;
+    }
+
+    public static void freeFunc(NativeOperations<?> operations, MemorySegment key) {
+        operations.free(key);
+    }
+
+    public static MemorySegment getFreeFunc(NativeOperations<?> operations) {
+        MemorySegment sym = FREE_FUNC_SYMS.get(operations);
+        if (sym == null) {
+            MethodType mtype = MethodType.methodType(void.class, NativeOperations.class, MemorySegment.class);
+            FunctionDescriptor fdesc = FunctionDescriptor.ofVoid(ADDRESS);
+            try {
+                MethodHandle handle = MethodHandles.lookup()
+                        .findStatic(Interop.class, "freeFunc", mtype)
+                        .bindTo(operations);
+                sym = Linker.nativeLinker().upcallStub(handle, fdesc, Arena.global());
+                FREE_FUNC_SYMS.put(operations, sym);
+            } catch (NoSuchMethodException | IllegalAccessException e) {
+                throw new RuntimeException(e);
+            }
+        }
+        return sym;
     }
 
     // Create a method handle for a runtime-generated dummy method that will throw an
