@@ -19,27 +19,24 @@
 
 package org.javagi.operations;
 
-import org.gnome.glib.GLib;
 import org.jspecify.annotations.Nullable;
 
 import java.lang.foreign.MemorySegment;
 
 import static java.lang.foreign.MemorySegment.NULL;
-import static java.lang.foreign.ValueLayout.ADDRESS;
-import static java.util.Objects.requireNonNull;
 
+/**
+ * This class is essentially a no-op
+ */
 public class PointerOperations implements NativeOperations<MemorySegment> {
     public MemorySegment read(@Nullable MemorySegment address) {
-        return address == null ? NULL : address.get(ADDRESS, 0);
+        return address == null ? NULL : address;
     }
 
     public MemorySegment write(@Nullable MemorySegment value) {
-        MemorySegment mem = requireNonNull(GLib.malloc(ADDRESS.byteSize()));
-        mem.set(ADDRESS, 0, value == null ? NULL : value);
-        return mem;
+        return value == null ? NULL : value;
     }
 
     public void free(@Nullable MemorySegment address) {
-        GLib.free(address);
     }
 }

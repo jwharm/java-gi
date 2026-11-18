@@ -181,15 +181,15 @@ public class CallableGenerator {
             first = false;
         }
 
-        CodeBlock genericType1 = null;
-        CodeBlock genericType2 = null;
+        CodeBlock operationsT = null;
+        CodeBlock operationsU = null;
         if (callable.parent() instanceof RegisteredType rt && rt.generic() > 0) {
             if (rt.genericExtendsGObject())
-                genericType1 = CodeBlock.of("new $T<>()", ClassNames.G_OBJECT_OPERATIONS);
+                operationsT = CodeBlock.of("new $T<>()", ClassNames.G_OBJECT_OPERATIONS);
             else
-                genericType1 = CodeBlock.of("_operationsT");
+                operationsT = CodeBlock.of("_operationsT");
             if (rt.generic() == 2)
-                genericType2 = CodeBlock.of("_operationsU");
+                operationsU = CodeBlock.of("_operationsU");
         }
 
         // Marshal other parameters
@@ -200,10 +200,10 @@ public class CallableGenerator {
                 stmt.add(",$W");
 
             var generator = new TypedValueGenerator(p);
-            if (genericType1 != null)
-                generator.nativeOperations.add(genericType1);
-            if (genericType2 != null)
-                generator.nativeOperations.add(genericType2);
+            if (operationsT != null)
+                generator.nativeOperations.add(operationsT);
+            if (operationsU != null)
+                generator.nativeOperations.add(operationsU);
             var name = generator.getName();
 
             // Generate null-check. But don't null-check parameters that are

@@ -81,8 +81,8 @@ public class StructOperations<B extends Proxy> implements NativeOperations<B> {
         if (value == null)
             return NULL;
         if (instanceSize <= 0)
-            throw new UnsupportedOperationException("Cannot copy " + value.getClass().getName() + "with unknown size");
-        return requireNonNull(GLib.malloc(instanceSize)).copyFrom(value.handle());
+            throw new UnsupportedOperationException("Cannot copy " + value.getClass().getName() + " with unknown size");
+        return requireNonNull(GLib.malloc(instanceSize)).copyFrom(value.handle().reinterpret(instanceSize));
     }
 
     public void free(@Nullable MemorySegment address) {

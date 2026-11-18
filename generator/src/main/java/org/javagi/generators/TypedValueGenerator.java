@@ -327,7 +327,7 @@ class TypedValueGenerator {
                     case ASYNC -> arena.add("_$LScope", identifier);
                     case FOREVER -> arena.add("$T.global()", Arena.class);
                 }
-                if (cb.generic() == 1 && nativeOperations.size() == 1) {
+                if (cb.generic() == 1 && !nativeOperations.isEmpty()) {
                     yield CodeBlock.of("$L.toCallback($L, $L)",
                             identifier, nativeOperations.getFirst(), arena.build());
                 } else if (cb.generic() == 2 && nativeOperations.size() == 2) {

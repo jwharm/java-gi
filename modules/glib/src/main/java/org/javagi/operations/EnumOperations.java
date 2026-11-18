@@ -33,17 +33,17 @@ import static java.lang.foreign.ValueLayout.JAVA_INT;
 import static java.util.Objects.requireNonNull;
 
 public class EnumOperations<B extends Enum<B>> implements NativeOperations<B> {
-    private final Type type;
+    private final Function<Integer, B> constructor;
 
+    @SuppressWarnings("unchecked")
     public EnumOperations(Class<?> cls) {
-        this.type = TypeCache.getType(cls);
+        this.constructor = (Function<Integer, B>) requireNonNull(
+                TypeCache.getEnumConstructor(TypeCache.getType(cls)));
     }
 
     public @Nullable B read(@Nullable MemorySegment address) {
         if (address == null)
             return null;
-        @SuppressWarnings("unchecked")
-        var constructor = (Function<Integer, B>) requireNonNull(TypeCache.getEnumConstructor(type));
         return constructor.apply(Interop.getInteger(address));
     }
 

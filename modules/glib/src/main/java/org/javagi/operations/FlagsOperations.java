@@ -33,15 +33,15 @@ import static java.lang.foreign.ValueLayout.JAVA_INT;
 import static java.util.Objects.requireNonNull;
 
 public class FlagsOperations<B extends Enum<B>> implements NativeOperations<Set<B>> {
-    private final Type type;
+    private final Function<Integer, Set<B>> constructor;
 
+    @SuppressWarnings("unchecked")
     public FlagsOperations(Class<?> cls) throws ClassCastException {
-        this.type = TypeCache.getType(cls);
+        this.constructor = (Function<Integer, Set<B>>) requireNonNull(
+                TypeCache.getEnumConstructor(TypeCache.getType(cls)));
     }
 
     public @Nullable Set<B> read(@Nullable MemorySegment address) {
-        @SuppressWarnings("unchecked")
-        var constructor = (Function<Integer, Set<B>>) requireNonNull(TypeCache.getEnumConstructor(type));
         if (address == null)
             return constructor.apply(0);
         return constructor.apply(Interop.getInteger(address));
