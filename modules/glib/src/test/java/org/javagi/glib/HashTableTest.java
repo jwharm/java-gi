@@ -41,7 +41,7 @@ public class HashTableTest {
             assertEquals(2, hashTable.size());
             assertTrue(hashTable.contains("name"));
             assertTrue(hashTable.contains("age"));
-            assertEquals("john", hashTable.get("name"));
+            assertEquals("john", hashTable.lookup("name"));
             assertEquals("41", hashTable.lookup("age"));
         } catch (GErrorException e) {
             fail(e);
@@ -50,17 +50,18 @@ public class HashTableTest {
 
     @Test
     void testEnumHashTable() {
-        var table1 = new HashTable<>(String.class, ChecksumType.class);
-        table1.put("enum", ChecksumType.MD5);
-        assertEquals(ChecksumType.MD5, table1.get("enum"));
+        var table = new HashTable<>(String.class, ChecksumType.class);
+        table.insert("foo", ChecksumType.SHA256);
+        assertEquals(ChecksumType.SHA256, table.lookup("foo"));
+        table.remove("foo");
+        assertFalse(table.contains("foo"));
     }
 
     @Test
     void testFlagsHashTable() {
-        var set = Set.of(ApplicationFlags.HANDLES_OPEN, ApplicationFlags.HANDLES_COMMAND_LINE);
-        var table2 = new HashTable<>(new TypeReference<String>() {},
-                                     new TypeReference<Set<ApplicationFlags>>() {});
-        table2.put("flags", set);
-        assertEquals(set, table2.get("flags"));
+        var flags = Set.of(ApplicationFlags.HANDLES_OPEN, ApplicationFlags.HANDLES_COMMAND_LINE);
+        var table2 = new HashTable<>(String.class, new TypeReference<Set<ApplicationFlags>>() {}.getType());
+        table2.insert("app flags", flags);
+        assertEquals(flags, table2.lookup("app flags"));
     }
 }

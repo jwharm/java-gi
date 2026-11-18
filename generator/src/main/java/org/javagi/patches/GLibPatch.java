@@ -24,6 +24,7 @@ import org.javagi.gir.*;
 import org.javagi.gir.Record;
 import org.javagi.util.Patch;
 
+import java.lang.foreign.MemorySegment;
 import java.util.List;
 import java.util.Map;
 
@@ -127,6 +128,63 @@ public class GLibPatch implements Patch {
                 return $1T.unpack(this, true);
             }
             """, ClassNames.VARIANTS);
+
+        // Inject constructor in GHashTable class
+        var hashTable = (Record) ns.select("HashTable#record").getFirst();
+        inject(hashTable, """
+            private static final MethodHandle g_hash_table_new_full = Interop.downcallHandle(
+                    "g_hash_table_new_full",
+                    FunctionDescriptor.of(ValueLayout.ADDRESS, ValueLayout.ADDRESS,
+                                          ValueLayout.ADDRESS, ValueLayout.ADDRESS, ValueLayout.ADDRESS),
+                    false);
+
+            ///
+            /// Creates a new `GHashTable` with a reference count of 1.
+            ///
+            /// For the type parameters, use Java class (such as `String.class`). For
+            /// generic types, in which case it can be useful to use a [$1T].
+            ///
+            /// For example, to construct a `GHashTable` with String keys and values:
+            /// ```java
+            /// new HashTable<>(String.class, String.class);
+            /// ```
+            ///
+            /// And to construct a `GHashTable` with integer keys and flags values:
+            /// ```java
+            /// new HashTable<>(
+            ///     int.class,
+            ///     new TypeReference<Set<ApplicationFlags>() {}.getType()
+            /// );
+            /// ```
+            ///
+            /// @param genericTypeT the Java type of the keys `<T>`
+            /// @param genericTypeU the Java type of the values `<U>`
+            ///
+            public HashTable(java.lang.reflect.Type genericTypeT, java.lang.reflect.Type genericTypeU) {
+                $2T<T> _operationsT = $2T.createFor(genericTypeT);
+                $2T<U> _operationsU = $2T.createFor(genericTypeU);
+        
+                $3T _result;
+                try {
+                    _result = (MemorySegment) g_hash_table_new_full.invokeExact(
+                            Interop.getHashFunc(_operationsT),
+                            Interop.getEqualFunc(_operationsT),
+                            Interop.getFreeFunc(_operationsT),
+                            Interop.getFreeFunc(_operationsU));
+                } catch (Throwable _err) {
+                    throw new AssertionError(_err);
+                }
+                $4T.propagateExceptions();
+        
+                super(_result);
+        
+                this._operationsT = _operationsT;
+                this._operationsU = _operationsU;
+                $5T.takeOwnership(this);
+                $5T.setFreeFunc(this, "g_hash_table_unref");
+            }
+            """, ClassNames.TYPE_REFERENCE, ClassNames.NATIVE_OPERATIONS, MemorySegment.class,
+                 ClassNames.EXCEPTION_HANDLER, ClassNames.MEMORY_CLEANER);
     }
 
     @Override
@@ -142,8 +200,6 @@ public class GLibPatch implements Patch {
         Map<String, String> functions = mapOf(
                 "g_async_queue_new", "new",
                 "g_async_queue_new_full", "new_full",
-                "g_hash_table_new", "new",
-                "g_hash_table_new_full", "new_full",
                 "g_list_alloc", "new",
                 "g_node_new", "new",
                 "g_slist_alloc", "new",

@@ -140,6 +140,8 @@ Thread.{create,create_full,foreach,init,set_priority} java-gi-skip
 // Generic types
 
 HashTable java-gi-generic=2
+    .new java-gi-skip
+    .new_full java-gi-skip
     .*#method.*key.gpointer#type java-gi-type-variable=T
     .*#method.*value.gpointer#type java-gi-type-variable=U
     .{get_keys,get_keys_as_ptr_array}.*#return-value.*.*#type java-gi-type-variable=T name=()
