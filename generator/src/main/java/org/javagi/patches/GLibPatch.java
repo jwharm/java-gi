@@ -185,6 +185,19 @@ public class GLibPatch implements Patch {
             }
             """, ClassNames.TYPE_REFERENCE, ClassNames.NATIVE_OPERATIONS, MemorySegment.class,
                  ClassNames.EXCEPTION_HANDLER, ClassNames.MEMORY_CLEANER);
+
+        // Inject "asList()" method in GPtrArray class
+        var ptrArray = (Record) ns.select("PtrArray#record").getFirst();
+        inject(ptrArray, """
+            ///
+            /// Wrap this GPtrArray in a Java List.
+            ///
+            /// @return a Java List that operates on the data in this GPtrArray
+            ///
+            public java.util.List<T> asList() {
+                return new $T<T>(this, _operationsT);
+            }
+            """, ClassNames.PTR_ARRAY_LIST);
     }
 
     @Override

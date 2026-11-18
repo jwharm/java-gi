@@ -162,6 +162,8 @@ HashFunc java-gi-generic=1
     .*#method.*#return-value.*List#type.gpointer#type java-gi-type-variable=T name=()
 
 PtrArray java-gi-generic=1
+    .*#method.*#parameter.gpointer#type               java-gi-type-variable=T
+    .*#method.*#return-value.gpointer#type            java-gi-type-variable=T
 
 Sequence java-gi-generic=1
     .*#method.*#parameter.gpointer#type      java-gi-type-variable=T
