@@ -62,7 +62,9 @@ public class MethodGenerator {
                     || name.startsWith("new_with_")
                     || name.startsWith("new_build_")
                     || name.startsWith("new_take")
-                    || name.startsWith("new_from_"))
+                    || name.startsWith("new_from_")
+                    || name.equals("new_null_terminated")
+                    || name.equals("new_full"))
                 && func instanceof Function && returnsEnclosingType(func))
             name = name.substring(4);
 
@@ -129,6 +131,8 @@ public class MethodGenerator {
     }
 
     public MethodSpec generate() {
+        boolean parentIsGObject = func.parent() instanceof RegisteredType rt && rt.checkIsGObject();
+
         // Javadoc
         if (func.infoElements().doc() != null) {
             String javadoc = new DocGenerator(func.infoElements().doc()).generate();
@@ -142,16 +146,22 @@ public class MethodGenerator {
         // Modifiers
         generator.generateModifiers(builder, isConstructor);
 
-        // Type variables
-        if (func instanceof Constructor c && c.isNamed()
-                && func.parent() instanceof RegisteredType rt && rt.generic() > 0) {
-            builder.addTypeVariable(ClassNames.GENERIC_T);
-            if (rt.generic() == 2)
-                builder.addTypeVariable(ClassNames.GENERIC_U);
-        }
+        // Generic types used by parameters or return value
+        int generic = 0;
+        if (func instanceof Constructor && func.parent() instanceof RegisteredType rt)
+            generic = rt.generic();
+        else if (func instanceof Function f && f.static_())
+            generic = generator.hasGenericArguments();
 
-        // Return type
         if (!isConstructor) {
+            // Type variables
+            if (generic > 0) {
+                builder.addTypeVariable(ClassNames.GENERIC_T);
+                if (generic == 2)
+                    builder.addTypeVariable(ClassNames.GENERIC_U);
+            }
+
+            // Return type
             if (func.returnsSelf() && func.parent() instanceof RegisteredType rt)
                 builder.returns(rt.typeName());
             else if (returnValue.anyType() instanceof Type t && t.typeVariable() instanceof String tv)
@@ -166,22 +176,13 @@ public class MethodGenerator {
         }
 
         // Parameters for constructors with generic parameters
-        int genericConstructor = 0;
-        if (func instanceof Constructor
-                && func.parent() instanceof RegisteredType rt
-                && rt.generic() > 0
-                && func.parameters() != null
-                && func.parameters().parameters().stream()
-                        .map(TypedValue::anyType)
-                        .map(AnyType::generic)
-                        .anyMatch(generic -> generic > 0)) {
+        if (!parentIsGObject && generic > 0) {
+            // Add a parameter to initialize the native operations for the generic parameter.
             builder.addParameter(ParameterizedTypeName.get(ClassNames.TYPE_REFERENCE, ClassNames.GENERIC_T), "genericTypeT")
-                   .addStatement("$1T<T> _operationsT = $1T.createFor(genericTypeT)", ClassNames.NATIVE_OPERATIONS);
-            if (rt.generic() == 2) {
+                    .addStatement("$1T<T> _operationsT = $1T.createFor(genericTypeT)", ClassNames.NATIVE_OPERATIONS);
+            if (generic == 2)
                 builder.addParameter(ParameterizedTypeName.get(ClassNames.TYPE_REFERENCE, ClassNames.GENERIC_U), "genericTypeU")
-                       .addStatement("$1T<U> _operationsU = $1T.createFor(genericTypeU)", ClassNames.NATIVE_OPERATIONS);
-            }
-            genericConstructor = rt.generic();
+                        .addStatement("$1T<U> _operationsU = $1T.createFor(genericTypeU)", ClassNames.NATIVE_OPERATIONS);
         }
 
         // Parameters
@@ -281,9 +282,9 @@ public class MethodGenerator {
             builder.addStatement("this(_result)");
 
             // Set the generic type operations
-            if (genericConstructor > 0) {
+            if (!parentIsGObject && generic > 0) {
                 builder.addStatement("this._operationsT = _operationsT");
-                if (genericConstructor == 2)
+                if (generic == 2)
                     builder.addStatement("this._operationsU = _operationsU");
             }
 

@@ -44,6 +44,24 @@ public class CallableGenerator {
         this.callable = callable;
     }
 
+    public int hasGenericArguments() {
+        int generic = callable.returnValue().anyType().genericTypeVariables();
+        if (generic > 0)
+            return generic;
+
+        if (callable.parameters() != null) {
+            for (Parameter p : callable.parameters().parameters()) {
+                if (p.anyType() instanceof AnyType anyType) {
+                    generic = anyType.genericTypeVariables();
+                    if (generic > 0)
+                        return generic;
+                }
+            }
+        }
+
+        return 0;
+    }
+
     CodeBlock generateFunctionDescriptorDeclaration() {
         return CodeBlock.of("$T _fdesc = $L", FunctionDescriptor.class, generateFunctionDescriptor());
     }
@@ -303,9 +321,8 @@ public class CallableGenerator {
     }
 
     public MethodSpec generateOverload() {
+        boolean parentIsGObject = callable.parent() instanceof RegisteredType rt && rt.checkIsGObject();
         boolean isConstructor = callable instanceof Constructor c && !c.isNamed();
-        boolean isNamedConstructor = callable instanceof Constructor c && c.isNamed();
-        boolean isFunction = callable instanceof Function f && f.static_();
         String name = MethodGenerator.getName(callable);
         boolean first = true;
 
@@ -328,6 +345,20 @@ public class CallableGenerator {
         // Modifiers
         generateModifiers(builder, isConstructor);
 
+        // Generic types used by parameters or return value
+        int generic = 0;
+        if (callable instanceof Constructor && callable.parent() instanceof RegisteredType rt)
+            generic = rt.generic();
+        else if (callable instanceof Function f && f.static_())
+            generic = hasGenericArguments();
+
+        // Type variables
+        if (generic > 0) {
+            builder.addTypeVariable(ClassNames.GENERIC_T);
+            if (generic == 2)
+                builder.addTypeVariable(ClassNames.GENERIC_U);
+        }
+
         // Return type
         var returnValue = callable.returnValue();
         if (returnValue.anyType() instanceof Type t && t.typeVariable() instanceof String tv)
@@ -337,6 +368,14 @@ public class CallableGenerator {
             builder.returns(generator.getAnnotatedType(true));
             if (returnValue.anyType() instanceof Type t && t.requiresTypeVariableForInterface())
                 generateTypeVariableForInterface(builder, t);
+        }
+
+        // Parameters for constructors with generic parameters
+        if (!parentIsGObject && generic > 0) {
+            // Add a parameter to initialize the native operations for the generic parameter.
+            builder.addParameter(ParameterizedTypeName.get(ClassNames.TYPE_REFERENCE, ClassNames.GENERIC_T), "genericTypeT");
+            if (generic == 2)
+                builder.addParameter(ParameterizedTypeName.get(ClassNames.TYPE_REFERENCE, ClassNames.GENERIC_U), "genericTypeU");
         }
 
         // Parameters
@@ -353,10 +392,10 @@ public class CallableGenerator {
         else
             stmt.add(returnValue.anyType().isVoid() ? "$L(" : "return $L(", name);
 
-        if ((isNamedConstructor || isFunction) && callable.parent() instanceof RegisteredType rt && rt.generic() > 0) {
-            stmt.add("_operationsT");
-            if (rt.generic() == 2)
-                stmt.add(", _operationsU");
+        if (!parentIsGObject && generic > 0) {
+            stmt.add("genericTypeT");
+            if (generic == 2)
+                stmt.add(", genericTypeU");
             first = false;
         }
 

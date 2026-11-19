@@ -27,6 +27,7 @@ public sealed interface AnyType extends Node permits Type, Array {
     TypeName nullableAnnotatedTypeName();
     int allocatedSize(boolean longAsInt);
     boolean isFilename();
+    int genericTypeVariables();
 
     default String name() {
         return attr("name");

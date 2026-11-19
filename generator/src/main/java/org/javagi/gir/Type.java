@@ -142,6 +142,18 @@ public final class Type extends GirElement implements AnyType, TypeReference {
         return ParameterizedTypeName.get(rawType, elements);
     }
 
+    public int genericTypeVariables() {
+        if (typeVariable() != null)
+            return 1;
+
+        int i = 0;
+        for (var anyType : anyTypes()) {
+            if (anyType instanceof Type t && t.typeVariable() != null)
+                i++;
+        }
+        return i;
+    }
+
     public boolean requiresTypeVariableForInterface() {
         if (genericActual() instanceof Interface)
             return true;
