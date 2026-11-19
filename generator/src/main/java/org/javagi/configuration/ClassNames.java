@@ -65,7 +65,7 @@ public final class ClassNames {
     public static final ClassName LIST_MODEL_JAVA_LIST_MUTABLE = get(PKG_GIO, "ListModelJavaListMutable");
     public static final ClassName LIST_MODEL_JAVA_LIST_SPLICEABLE = get(PKG_GIO, "ListModelJavaListSpliceable");
 
-    public static final ClassName PTR_ARRAY_LIST = get(PKG_GLIB, "PtrArrayList");
+    public static final ClassName PTR_ARRAY_LIST = get(PKG_GLIB, "PtrArrayJavaList");
 
     public static final ClassName BINDING_BUILDER = get(PKG_GOBJECT, "BindingBuilder");
     public static final ClassName BOXED_UTIL = get(PKG_GOBJECT, "BoxedUtil");

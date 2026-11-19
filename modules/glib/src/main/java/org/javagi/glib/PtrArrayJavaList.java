@@ -20,22 +20,24 @@
 package org.javagi.glib;
 
 import org.gnome.glib.PtrArray;
+import org.javagi.base.Out;
 import org.javagi.operations.NativeOperations;
 import org.jspecify.annotations.Nullable;
 
 import java.lang.foreign.MemorySegment;
 import java.lang.foreign.ValueLayout;
 import java.util.AbstractList;
+import java.util.Objects;
 
 /**
  * Use a GPtrArray as a Java List.
  */
-public class PtrArrayList<T> extends AbstractList<T> {
+public class PtrArrayJavaList<T> extends AbstractList<T> {
     private static final long SIZE_T = ValueLayout.ADDRESS.byteSize();
     private final PtrArray<T> ptrArray;
     private final NativeOperations<T> operations;
 
-    public PtrArrayList(PtrArray<T> ptrArray, NativeOperations<T> operations) {
+    public PtrArrayJavaList(PtrArray<T> ptrArray, NativeOperations<T> operations) {
         this.ptrArray = ptrArray;
         this.operations = operations;
     }
@@ -43,6 +45,28 @@ public class PtrArrayList<T> extends AbstractList<T> {
     @Override
     public int size() {
         return ptrArray.readLen();
+    }
+
+    @Override
+    @SuppressWarnings("unchecked") // it's checked
+    public boolean contains(Object element) {
+        try {
+            return ptrArray.findWithEqualFunc((T) element, Objects::equals, null);
+        } catch (ClassCastException cce) {
+            return false;
+        }
+    }
+
+    @Override
+    @SuppressWarnings("unchecked") // it's checked
+    public int indexOf(Object element) {
+        try {
+            Out<Integer> index = new Out<>();
+            if (ptrArray.findWithEqualFunc((T) element, Objects::equals, index))
+                return index.get();
+        } catch (ClassCastException _) {
+        }
+        return -1;
     }
 
     @Override
@@ -62,12 +86,31 @@ public class PtrArrayList<T> extends AbstractList<T> {
     }
 
     @Override
+    public boolean add(T t) {
+        ptrArray.add(t);
+        return true;
+    }
+
+    @Override
     public void add(int index, T element) {
-        ptrArray.insert(index, element);
+        if (index == size())
+            ptrArray.insert(-1, element);
+        else
+            ptrArray.insert(index, element);
     }
 
     @Override
     public T remove(int index) {
         return ptrArray.removeIndex(index);
+    }
+
+    @Override
+    protected void removeRange(int fromIndex, int toIndex) {
+        ptrArray.removeRange(fromIndex, toIndex - fromIndex);
+    }
+
+    @Override
+    public void clear() {
+        ptrArray.removeRange(0, size());
     }
 }

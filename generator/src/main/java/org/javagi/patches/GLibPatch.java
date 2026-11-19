@@ -186,7 +186,7 @@ public class GLibPatch implements Patch {
             """, ClassNames.TYPE_REFERENCE, ClassNames.NATIVE_OPERATIONS, MemorySegment.class,
                  ClassNames.EXCEPTION_HANDLER, ClassNames.MEMORY_CLEANER);
 
-        // Inject "asList()" method in GPtrArray class
+        // Inject "asJavaList()" method in GPtrArray class
         var ptrArray = (Record) ns.select("PtrArray#record").getFirst();
         inject(ptrArray, """
             ///
@@ -194,7 +194,7 @@ public class GLibPatch implements Patch {
             ///
             /// @return a Java List that operates on the data in this GPtrArray
             ///
-            public java.util.List<T> asList() {
+            public java.util.List<T> asJavaList() {
                 return new $T<T>(this, _operationsT);
             }
             """, ClassNames.PTR_ARRAY_LIST);
@@ -217,13 +217,6 @@ public class GLibPatch implements Patch {
                 "g_node_new", "new",
                 "g_slist_alloc", "new",
                 "g_ptr_array_new", "new",
-                "g_ptr_array_new_from_array", "from_array",
-                "g_ptr_array_new_from_null_terminated_array", "from_null_terminated_array",
-                "g_ptr_array_new_full", "full",
-                "g_ptr_array_new_full_null_terminated", "full_null_terminated",
-                "g_ptr_array_new_take", "take",
-                "g_ptr_array_new_take_null_terminated", "take_null_terminated",
-                "g_ptr_array_new_with_free_func", "new_with_free_func",
                 "g_queue_new", "new",
                 "g_sequence_new", "new",
                 "g_thread_pool_new", "new",
