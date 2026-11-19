@@ -417,6 +417,13 @@ class TypedValueGenerator {
                     array.zeroTerminated(),
                     allocator);
 
+        else if (elemType.generic() == 1)
+            stmt = CodeBlock.of("$T.allocate(_operationsT, $L, $L, $L)",
+                    ClassNames.INTEROP,
+                    identifier,
+                    array.zeroTerminated(),
+                    allocator);
+
         else if (target instanceof Record && !elemType.isPointer())
             stmt = CodeBlock.of("$T.allocate($L, $T.getMemoryLayout(), $L, $L)",
                             ClassNames.INTEROP,
@@ -587,6 +594,10 @@ class TypedValueGenerator {
                 return CodeBlock.of("$T.getFilenameArray($L, $L)",
                         ClassNames.INTEROP, identifier, transfer());
 
+            if (type.generic() == 1)
+                return CodeBlock.of("$T.getGenericArray(_operationsT, $L, $L)",
+                        ClassNames.INTEROP, identifier, transfer());
+
             if (type.isMemorySegment())
                 return CodeBlock.of("$T.getAddressArray($L, $L)",
                         ClassNames.INTEROP, identifier, transfer());
@@ -617,6 +628,10 @@ class TypedValueGenerator {
 
         if (type.isFilename())
             return CodeBlock.of("$T.getFilenameArray($L, $L, $L)",
+                    ClassNames.INTEROP, identifier, size, transfer());
+
+        if (type.generic() == 1)
+            return CodeBlock.of("$T.getGenericArray(_operationsT, $L, $L, $L)",
                     ClassNames.INTEROP, identifier, size, transfer());
 
         if (type.isMemorySegment())

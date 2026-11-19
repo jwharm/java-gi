@@ -956,6 +956,74 @@ public class Interop {
     }
 
     /**
+     * Read an array of pointers with the requested length from native memory,
+     * and use the provided NativeOperations to return an array of Java
+     * objects.
+     *
+     * @param  operations native operations instance for the generic type
+     * @param  address  address of the memory segment
+     * @param  length   length of the array
+     * @param  transfer ownership transfer
+     * @param  <T>      the type of the array elements
+     * @return array of pointers
+     */
+    @SuppressWarnings("unchecked")
+    public static <T> @Nullable T @Nullable [] getGenericArray(
+            NativeOperations<T> operations, MemorySegment address, int length, TransferOwnership transfer) {
+        if (NULL.equals(address))
+            return null;
+
+        long size = ADDRESS.byteSize();
+        MemorySegment array = reinterpret(address, size * length);
+        requireNonNull(array);
+
+        var result = (@Nullable T[]) new Object[length];
+        for (int i = 0; i < length; i++)
+            result[i] = operations.read(array.getAtIndex(ADDRESS, i));
+
+        if (transfer != NONE)
+            GLib.free(address);
+
+        return result;
+    }
+
+    /**
+     * Read a {@code NULL}-terminated array of pointers from native memory,
+     * and use the provided NativeOperations to return an array of Java
+     * objects.
+     *
+     * @param  operations native operations instance for the generic type
+     * @param  address  address of the memory segment
+     * @param  transfer ownership transfer
+     * @param  <T>      the type of the array elements
+     * @return array of pointers
+     */
+    @SuppressWarnings("unchecked")
+    public static <T> @Nullable T @Nullable [] getGenericArray(
+            NativeOperations<T> operations, MemorySegment address, TransferOwnership transfer) {
+        if (NULL.equals(address))
+            return null;
+
+        MemorySegment array = reinterpret(address, LONG_UNBOUNDED);
+        requireNonNull(array);
+
+        ArrayList<@Nullable T> result = new ArrayList<>();
+        long offset = 0;
+        while (true) {
+            MemorySegment ptr = array.get(ADDRESS, offset);
+            if (NULL.equals(ptr))
+                break;
+            result.add(operations.read(ptr));
+            offset += ADDRESS.byteSize();
+        }
+
+        if (transfer != NONE)
+            GLib.free(address);
+
+        return result.toArray((T[]) new Object[0]);
+    }
+
+    /**
      * Read an array of booleans with the requested length from native memory.
      * The array is read from native memory as an array of integers with value
      * 1 or 0, and converted to booleans with 1 = true and 0 = false.
@@ -1841,6 +1909,36 @@ public class Interop {
 
         for (int i = 0; i < array.length; i++) {
             MemorySegment s = array[i] == null ? NULL : array[i];
+            memorySegment.setAtIndex(ADDRESS, i, s);
+        }
+
+        if (zeroTerminated)
+            memorySegment.setAtIndex(ADDRESS, array.length, NULL);
+
+        return memorySegment;
+    }
+
+    /**
+     * Allocate and initialize an (optionally {@code NULL}-terminated) array of
+     * pointers using the provided native operations.
+     *
+     * @param  operations     native operations
+     * @param  array          array of MemorySegments
+     * @param  zeroTerminated whether to add a {@code NULL} to the array
+     * @param  alloc          the segment allocator for memory allocation
+     * @param  <T>            the type of the array elements
+     * @return the memory segment of the native array
+     */
+    public static <T> MemorySegment allocate(NativeOperations<T> operations,
+            @Nullable T @Nullable [] array, boolean zeroTerminated, SegmentAllocator alloc) {
+        if (array == null)
+            return NULL;
+
+        int length = zeroTerminated ? array.length + 1 : array.length;
+        var memorySegment = alloc.allocate(ADDRESS, length);
+
+        for (int i = 0; i < array.length; i++) {
+            MemorySegment s = array[i] == null ? NULL : operations.write(array[i]);
             memorySegment.setAtIndex(ADDRESS, i, s);
         }
 
