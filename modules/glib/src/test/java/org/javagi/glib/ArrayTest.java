@@ -42,7 +42,7 @@ public class ArrayTest {
         var values = table.getValuesAsPtrArray();
         assertNotNull(values);
         assertEquals(3, values.readLen());
-        var list = values.asList();
+        var list = values.asJavaList();
         for (int i = 0; i < 3; i++) {
             String str = requireNonNull(list.get(i));
             assertEquals(4, str.length());

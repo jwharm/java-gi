@@ -29,10 +29,6 @@ public final class Function extends GirElement implements Callable {
         super(attributes, children);
     }
 
-    public boolean static_() {
-        return attrBool("java-gi-static", true);
-    }
-
     @Override
     public boolean equals(Object o) {
         if (this == o) return true;

@@ -72,7 +72,7 @@ public class NativeOperations {
         if (target instanceof FieldContainer)
             return CodeBlock.of("new $1T<>($2T::new, $2T.getMemoryLayout().byteSize())", className("StructOperations"), target.typeName());
 
-        throw new UnsupportedOperationException(type.toString());
+        throw new UnsupportedOperationException("Unsupported type for native operations: " + type);
     }
 
     private static ClassName className(String nativeOperationsClass) {

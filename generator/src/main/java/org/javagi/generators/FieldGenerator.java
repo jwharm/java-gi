@@ -132,17 +132,19 @@ public class FieldGenerator extends TypedValueGenerator {
 
         // Read a pointer or primitive value from the struct
         TypeName carrierType = getCarrierTypeName(f.anyType(), true);
-        if (isLong)
+        if (isLong) {
             return spec.addStatement("$1T _result = $2T.longAsInt() ? (int) $3T.$4L.get(handle(), 0)"
-                    + " : (int) (long) $3T.$4L.get(handle(), 0)"
-                    , carrierType, ClassNames.INTEROP, f.parent().helperClass(), fieldName())
-                    .addStatement("return $L", marshalNativeToJava(CodeBlock.of("_result"), false))
-                    .build();
-        else
-            return spec.addStatement("$1T _result = ($1T) $2T.$3L.get(handle(), 0)"
-                            , carrierType, f.parent().helperClass(), fieldName())
-                    .addStatement("return $L", marshalNativeToJava(CodeBlock.of("_result"), false))
-                    .build();
+                                        + " : (int) (long) $3T.$4L.get(handle(), 0)",
+                                     carrierType, ClassNames.INTEROP, f.parent().helperClass(), fieldName())
+                       .addStatement("return $L", marshalNativeToJava(CodeBlock.of("_result"), false))
+                       .build();
+        } else {
+            spec.addStatement("$1T _result = ($1T) $2T.$3L.get(handle(), 0)",
+                        carrierType, f.parent().helperClass(), fieldName());
+            new PostprocessingGenerator(f).marshalReturnValue(spec);
+            return spec.addStatement("return _returnValue")
+                       .build();
+        }
     }
 
     public MethodSpec generateWriteMethod() {

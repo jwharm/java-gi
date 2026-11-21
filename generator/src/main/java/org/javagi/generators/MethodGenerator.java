@@ -150,7 +150,7 @@ public class MethodGenerator {
         int generic = 0;
         if (func instanceof Constructor && func.parent() instanceof RegisteredType rt)
             generic = rt.generic();
-        else if (func instanceof Function f && f.static_())
+        else if (func instanceof Function)
             generic = generator.hasGenericArguments();
 
         if (!isConstructor) {
@@ -178,10 +178,10 @@ public class MethodGenerator {
         // Parameters for constructors with generic parameters
         if (!parentIsGObject && generic > 0) {
             // Add a parameter to initialize the native operations for the generic parameter.
-            builder.addParameter(ParameterizedTypeName.get(ClassNames.TYPE_REFERENCE, ClassNames.GENERIC_T), "genericTypeT")
+            builder.addParameter(java.lang.reflect.Type.class, "genericTypeT")
                     .addStatement("$1T<T> _operationsT = $1T.createFor(genericTypeT)", ClassNames.NATIVE_OPERATIONS);
             if (generic == 2)
-                builder.addParameter(ParameterizedTypeName.get(ClassNames.TYPE_REFERENCE, ClassNames.GENERIC_U), "genericTypeU")
+                builder.addParameter(java.lang.reflect.Type.class, "genericTypeU")
                         .addStatement("$1T<U> _operationsU = $1T.createFor(genericTypeU)", ClassNames.NATIVE_OPERATIONS);
         }
 
@@ -308,9 +308,9 @@ public class MethodGenerator {
 
         // Marshal return value and handle ownership transfer
         else if (!returnValue.anyType().isVoid()) {
-            var generator = new PostprocessingGenerator(returnValue);
+            var postProcessor = new PostprocessingGenerator(returnValue);
             // First check for NULL
-            if (generator.checkNull()) {
+            if (postProcessor.checkNull()) {
                 builder.beginControlFlow("if (_result == null || _result.equals($T.NULL))",
                                 MemorySegment.class)
                         .addStatement("return null")
@@ -328,10 +328,10 @@ public class MethodGenerator {
             refReturnedGObject();
 
             // Marshal "_result" to "_returnValue"
-            marshalReturnValue();
+            postProcessor.marshalReturnValue(builder);
 
             // Generate postprocessing statements
-            generator.generate(builder);
+            postProcessor.generate(builder);
 
             // Return "_returnValue"
             builder.addStatement("return _returnValue");
@@ -358,34 +358,6 @@ public class MethodGenerator {
             if (target != null && target.checkIsGObject()) {
                 builder.addStatement("$T.refOnce(_result)", ClassNames.INSTANCE_CACHE);
             }
-        }
-    }
-
-    // Prepare a statement that marshals the return value to Java
-    private void marshalReturnValue() {
-        var generator = new TypedValueGenerator(returnValue);
-        generator.useGenericType(func.parent() instanceof RegisteredType rt && rt.generic() > 0);
-        if (returnValue.anyType() instanceof Type t && t.typeVariable() instanceof String tv) {
-            builder.addStatement("$1T _returnValue = ($1T) $2L",
-                    TypeVariableName.get(tv), generator.marshalNativeToJava(CodeBlock.of("_result"), false));
-        } else {
-            builder.addStatement("$T _returnValue = $L",
-                    generator.getType(), generator.marshalNativeToJava(CodeBlock.of("_result"), false));
-        }
-
-        // Set the generic type operations for a returned generic instance
-        if (returnValue.anyType() instanceof Type t && t.generic() > 0 && t.lookup() instanceof Record) {
-            if (t.genericActual() instanceof RegisteredType rt)
-                builder.addStatement("_returnValue.getGenericType($T.class)", rt.typeName());
-            else if (t.typeVariable() instanceof String tv)
-                builder.addStatement("_returnValue.setNativeOperations(_operations$L)", tv);
-            else if (t.anyTypes().size() == 1)
-                builder.addStatement("_returnValue.setNativeOperations($L)",
-                        NativeOperations.getNativeOperationsConstructor(t.anyTypes().getFirst()));
-            else if (t.anyTypes().size() == 2)
-                builder.addStatement("_returnValue.setNativeOperations($L, $L)",
-                        NativeOperations.getNativeOperationsConstructor(t.anyTypes().getFirst()),
-                        NativeOperations.getNativeOperationsConstructor(t.anyTypes().getLast()));
         }
     }
 

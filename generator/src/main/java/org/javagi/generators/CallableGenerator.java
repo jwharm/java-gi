@@ -20,9 +20,11 @@
 package org.javagi.generators;
 
 import org.javagi.gir.Class;
+import org.javagi.gir.Record;
 import org.javagi.javapoet.*;
 import org.javagi.configuration.ClassNames;
 import org.javagi.gir.*;
+import org.javagi.util.NativeOperations;
 
 import javax.lang.model.element.Modifier;
 import java.lang.foreign.FunctionDescriptor;
@@ -296,10 +298,8 @@ public class CallableGenerator {
                 if (!isConstructor)
                     builder.addModifiers(Modifier.STATIC);
             }
-            case Function f when f.static_() ->
-                    builder.addModifiers(Modifier.PUBLIC, Modifier.STATIC);
             case Function _ ->
-                    builder.addModifiers(Modifier.PUBLIC);
+                builder.addModifiers(Modifier.PUBLIC, Modifier.STATIC);
             case Method m -> {
                 builder.addModifiers(Modifier.PUBLIC);
                 if (m.parent() instanceof Interface)
@@ -349,7 +349,7 @@ public class CallableGenerator {
         int generic = 0;
         if (callable instanceof Constructor && callable.parent() instanceof RegisteredType rt)
             generic = rt.generic();
-        else if (callable instanceof Function f && f.static_())
+        else if (callable instanceof Function)
             generic = hasGenericArguments();
 
         // Type variables
@@ -373,9 +373,9 @@ public class CallableGenerator {
         // Parameters for constructors with generic parameters
         if (!parentIsGObject && generic > 0) {
             // Add a parameter to initialize the native operations for the generic parameter.
-            builder.addParameter(ParameterizedTypeName.get(ClassNames.TYPE_REFERENCE, ClassNames.GENERIC_T), "genericTypeT");
+            builder.addParameter(java.lang.reflect.Type.class, "genericTypeT");
             if (generic == 2)
-                builder.addParameter(ParameterizedTypeName.get(ClassNames.TYPE_REFERENCE, ClassNames.GENERIC_U), "genericTypeU");
+                builder.addParameter(java.lang.reflect.Type.class, "genericTypeU");
         }
 
         // Parameters

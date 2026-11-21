@@ -152,6 +152,9 @@ HashFunc java-gi-generic=1
 {HR,H}Func java-gi-generic=2
     .key.gpointer#type java-gi-type-variable=T
     .value.gpointer#type java-gi-type-variable=U
+HashTableIter java-gi-generic=2
+    .*#method.*key.gpointer#type java-gi-type-variable=T
+    .*#method.*value.gpointer#type java-gi-type-variable=U
 
 {List,SList} java-gi-generic=1
     .data#field.gpointer#type                         java-gi-type-variable=T name=()
@@ -168,20 +171,24 @@ PtrArray java-gi-generic=1
     .*.*#return-value.*.gpointer#type java-gi-type-variable=T
 
 Sequence java-gi-generic=1
-    .*#method.*#parameter.gpointer#type      java-gi-type-variable=T
-    .*#function.*#parameter.gpointer#type    java-gi-type-variable=T
-    .*#function.*#return-value.gpointer#type java-gi-type-variable=T
-    .{foreach_range,get,insert_before,move,move_range,range_get_midpoint} java-gi-static=0
-    .{remove,remove_range,set,sort_changed,sort_changed_iter,swap}        java-gi-static=0
+    .*.*#parameter.gpointer#type      java-gi-type-variable=T
+    .{foreach_range,get,insert_before,move,move_range,range_get_midpoint} java-gi-parent=SequenceIter
+    .{remove,remove_range,set,sort_changed,sort_changed_iter,swap}        java-gi-parent=SequenceIter
 SequenceIter java-gi-generic=1
+    .*.*#parameter.gpointer#type    java-gi-type-variable=T
+    .*.*#return-value.gpointer#type java-gi-type-variable=T
 SequenceIterCompareFunc java-gi-generic=1
 
 Tree java-gi-generic=2
-    .insert.key.*#type   java-gi-type-variable=T
-    .insert.value.*#type java-gi-type-variable=U
+    .*.*key.*#type   java-gi-type-variable=T
+    .*.*value.*#type java-gi-type-variable=U
+    .{lookup,search}.*#return-value.*#type java-gi-type-variable=U
 TreeNode java-gi-generic=2
     .key.*#return-value.*#type   java-gi-type-variable=T
     .value.*#return-value.*#type java-gi-type-variable=U
+TraverseFunc java-gi-generic=2
+    .key.*#type java-gi-type-variable=T
+    .value.*#type java-gi-type-variable=U
 TraverseNodeFunc java-gi-generic=2
 
 Node java-gi-generic=1

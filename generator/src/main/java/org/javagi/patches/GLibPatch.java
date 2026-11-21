@@ -22,6 +22,7 @@ package org.javagi.patches;
 import org.javagi.configuration.ClassNames;
 import org.javagi.gir.*;
 import org.javagi.gir.Record;
+import org.javagi.javapoet.ClassName;
 import org.javagi.util.Patch;
 
 import java.lang.foreign.MemorySegment;
@@ -41,22 +42,16 @@ public class GLibPatch implements Patch {
 
         // Add missing generic type parameters
         for (var type : ns.select("TraverseNodeFunc#callback", "node", "*#type")) {
-            if (type instanceof Type t) {
-                t.withChildren(
-                        new Type(Map.of("java-gi-type-variable", "T"), emptyList()),
-                        new Type(Map.of("java-gi-type-variable", "U"), emptyList())
-                );
-            }
+            addTypeVariablesTU(type);
         }
-
-        // Add missing generic type parameters
         for (var type : ns.select("HashTable", "{new_similar,ref}", "*#return-value", "*#type")) {
-            if (type instanceof Type t) {
-                t.withChildren(
-                        new Type(Map.of("java-gi-type-variable", "T"), emptyList()),
-                        new Type(Map.of("java-gi-type-variable", "U"), emptyList())
-                );
-            }
+            addTypeVariablesTU(type);
+        }
+        for (var type : ns.select("HashTableIter", "init", "hash_table", "*#type")) {
+            addTypeVariablesTU(type);
+        }
+        for (var type : ns.select("HashTableIter", "get_hash_table", "*#return-value", "*#type")) {
+            addTypeVariablesTU(type);
         }
 
         // Add missing generic type parameters
@@ -70,8 +65,7 @@ public class GLibPatch implements Patch {
         }
 
         /*
-         * GType was removed from GLib, but is still used
-         * by `g_strv_get_type`
+         * GType was removed from GLib, but is still used by `g_strv_get_type`
          */
         var gtype = new Alias(
                 Map.of("name", "Type", "c:type", "GType"),
@@ -186,18 +180,34 @@ public class GLibPatch implements Patch {
             """, ClassNames.TYPE_REFERENCE, ClassNames.NATIVE_OPERATIONS, MemorySegment.class,
                  ClassNames.EXCEPTION_HANDLER, ClassNames.MEMORY_CLEANER);
 
-        // Inject "asJavaList()" method in GPtrArray class
-        var ptrArray = (Record) ns.select("PtrArray#record").getFirst();
-        inject(ptrArray, """
+        // Inject "asJavaList()" method in GPtrArray, GSList and GList class
+        String asJavaList = """
             ///
-            /// Wrap this GPtrArray in a Java List.
+            /// Wrap this G$1T in a Java List.
             ///
-            /// @return a Java List that operates on the data in this GPtrArray
+            /// @return a Java List that operates on the data in this G$1T
             ///
-            public java.util.List<T> asJavaList() {
-                return new $T<T>(this, _operationsT);
+            public $2T<T> asJavaList() {
+                return new $1T<T>(this);
             }
-            """, ClassNames.PTR_ARRAY_LIST);
+            """;
+        var ptrArray = (Record) ns.select("PtrArray#record").getFirst();
+        inject(ptrArray, asJavaList, ClassName.get("org.javagi.glib", "PtrArrayJavaList"), List.class);
+
+        var slist = (Record) ns.select("SList#record").getFirst();
+        inject(slist, asJavaList, ClassName.get("org.javagi.glib", "SListJavaList"), List.class);
+
+        var list = (Record) ns.select("List#record").getFirst();
+        inject(list, asJavaList, ClassName.get("org.javagi.glib", "ListJavaList"), List.class);
+    }
+
+    private static void addTypeVariablesTU(Node type) {
+        if (type instanceof Type t) {
+            t.withChildren(
+                    new Type(Map.of("java-gi-type-variable", "T"), emptyList()),
+                    new Type(Map.of("java-gi-type-variable", "U"), emptyList())
+            );
+        }
     }
 
     @Override
@@ -225,6 +235,28 @@ public class GLibPatch implements Patch {
         if (element instanceof Function f && functions.containsKey(f.callableAttrs().cIdentifier()))
             return new Constructor(f.attributes(), f.children())
                     .withAttribute("name", functions.get(f.callableAttrs().cIdentifier()));
+
+
+        /*
+         * Several functions in the Sequence class actually operate on SequenceIter.
+         * They are reparented to the SequenceIter class with metadata rules, and here
+         * we change them from functions to methods.
+         */
+        if (element instanceof Function f && List.of(
+                "g_sequence_foreach_range",
+                "g_sequence_get",
+                "g_sequence_insert_before",
+                "g_sequence_move",
+                "g_sequence_move_range",
+                "g_sequence_range_get_midpoint",
+                "g_sequence_remove",
+                "g_sequence_remove_range",
+                "g_sequence_set",
+                "g_sequence_sort_changed",
+                "g_sequence_sort_changed_iter",
+                "g_sequence_swap").contains(f.callableAttrs().cIdentifier())) {
+            return BasePatch.functionToMethod(f);
+        }
 
         /*
          * g_strfreev is nicely specified in the Gir file to take an array

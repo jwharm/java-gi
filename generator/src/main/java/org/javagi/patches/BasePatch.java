@@ -64,43 +64,9 @@ public class BasePatch implements Patch {
                 if (child instanceof Function func
                         && func.parameters() != null
                         && isInstanceParameter(func.parameters().parameters().getFirst(), e, namespace)) {
-
-                    // Create new <parameters> element for method
-                    var pList = func.parameters().parameters();
-                    var pFirst = pList.getFirst();
-                    var pOthers = pList.subList(1, pList.size());
-                    var pInstance = new InstanceParameter(pFirst.attributes(), pFirst.children());
-                    ArrayList<Node> paramList = new ArrayList<>(pOthers);
-                    paramList.addFirst(pInstance);
-
-                    // Update references to parameter indexes
-                    for (var p : pOthers) {
-                        for (var at : p.attributes().keySet())
-                            if (at.equals("destroy") || at.equals("closure"))
-                                p.attributes().put(at, "" + (p.attrInt(at) - 1));
-                        if (p.anyType() instanceof Array array && array.attr("length") != null)
-                            array.attributes().put("length", "" + (array.attrInt("length") - 1));
-                    }
-                    var rt = func.returnValue();
-                    for (var at : rt.attributes().keySet())
-                        if (at.equals("destroy") || at.equals("closure"))
-                            rt.attributes().put(at, "" + (rt.attrInt(at) - 1));
-                    if (rt.anyType() instanceof Array array && array.attr("length") != null)
-                        array.attributes().put("length", "" + (array.attrInt("length") - 1));
-
-                    // Construct <method> element
-                    Method method = new Method(
-                            func.attributes(),
-                            listOfNonNull(
-                                    func.infoElements().doc(),
-                                    func.infoElements().sourcePosition(),
-                                    rt,
-                                    new Parameters(paramList)));
-
-                    // Add method to enumeration
+                    Method method = functionToMethod(func);
                     children.add(method);
                 } else {
-                    // Add node unmodified to enumeration
                     children.add(child);
                 }
             }
@@ -127,11 +93,38 @@ public class BasePatch implements Patch {
         return element;
     }
 
-    private boolean isInstanceParameter(Parameter param,
-                                        RegisteredType rt,
-                                        String namespace) {
+    static boolean isInstanceParameter(Parameter param, RegisteredType rt, String namespace) {
         return (param.direction() != OUT && param.direction() != INOUT)
                 && param.anyType() instanceof Type t
                 && (rt.name().equals(t.name()) || (namespace + "." + rt.name()).equals(t.name()));
+    }
+
+    static Method functionToMethod(Function func) {
+        // Create new <parameters> element for method
+        var pList = func.parameters().parameters();
+        var pFirst = pList.getFirst();
+        var pOthers = pList.subList(1, pList.size());
+        var pInstance = new InstanceParameter(pFirst.attributes(), pFirst.children());
+        ArrayList<Node> paramList = new ArrayList<>(pOthers);
+        paramList.addFirst(pInstance);
+
+        // Update references to parameter indexes
+        for (var p : pOthers) {
+            for (var at : p.attributes().keySet())
+                if (at.equals("destroy") || at.equals("closure"))
+                    p.attributes().put(at, "" + (p.attrInt(at) - 1));
+            if (p.anyType() instanceof Array array && array.attr("length") != null)
+                array.attributes().put("length", "" + (array.attrInt("length") - 1));
+        }
+        var ret = func.returnValue();
+        for (var at : ret.attributes().keySet())
+            if (at.equals("destroy") || at.equals("closure"))
+                ret.attributes().put(at, "" + (ret.attrInt(at) - 1));
+        if (ret.anyType() instanceof Array array && array.attr("length") != null)
+            array.attributes().put("length", "" + (array.attrInt("length") - 1));
+
+        // Construct <method> element
+        return new Method(func.attributes(), listOfNonNull(
+                func.infoElements().doc(), func.infoElements().sourcePosition(), ret, new Parameters(paramList)));
     }
 }

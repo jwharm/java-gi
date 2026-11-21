@@ -1,5 +1,5 @@
 /* Java-GI - Java language bindings for GObject-Introspection-based libraries
- * Copyright (C) 2022-2026 Jan-Willem Harmannij
+ * Copyright (C) 2026 Jan-Willem Harmannij
  *
  * SPDX-License-Identifier: LGPL-2.1-or-later
  *
@@ -27,6 +27,7 @@ import org.jspecify.annotations.Nullable;
 import java.lang.foreign.MemorySegment;
 import java.lang.foreign.ValueLayout;
 import java.util.AbstractList;
+import java.util.Collection;
 import java.util.Objects;
 
 /**
@@ -37,9 +38,45 @@ public class PtrArrayJavaList<T> extends AbstractList<T> {
     private final PtrArray<T> ptrArray;
     private final NativeOperations<T> operations;
 
-    public PtrArrayJavaList(PtrArray<T> ptrArray, NativeOperations<T> operations) {
+    /**
+     * Create a new PtrArrayJavaList for the provided GPtrArray.
+     *
+     * @param ptrArray the GPtrArray to use as a Java List
+     */
+    public PtrArrayJavaList(PtrArray<T> ptrArray) {
         this.ptrArray = ptrArray;
-        this.operations = operations;
+        this.operations = ptrArray.getNativeOperationsT();
+    }
+
+    /**
+     * Create a new empty PtrArrayJavaList.
+     *
+     * @param type the type of the elements, for example `String.class`
+     */
+    public PtrArrayJavaList(java.lang.reflect.Type type) {
+        this.ptrArray = new PtrArray<>(type);
+        this.operations = ptrArray.getNativeOperationsT();
+    }
+
+    /**
+     * Create a new PtrArrayJavaList and copy the elements from {@code other}
+     * into it.
+     *
+     * @param type the type of the elements, for example `String.class`
+     * @param other a Collection to copy into the new GPtrArray
+     */
+    public PtrArrayJavaList(java.lang.reflect.Type type, Collection<T> other) {
+        this(type);
+        addAll(other);
+    }
+
+    /**
+     * Return the wrapped GPtrArray.
+     *
+     * @return the GPtrArray
+     */
+    public PtrArray<T> asPtrArray() {
+        return ptrArray;
     }
 
     @Override
