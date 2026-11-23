@@ -413,7 +413,8 @@ public class PostprocessingGenerator extends TypedValueGenerator {
     // Prepare a statement that marshals the return value to Java
     void marshalReturnValue(MethodSpec.Builder builder) {
         Node parent =  switch (v) {
-            case Field _, ReturnValue _, Property _, Constant _ -> v.parent();
+            case Field _, Property _, Constant _ -> v.parent();
+            case ReturnValue _ -> v.parent().parent();
             case InstanceParameter _, Parameter _ -> {
                 var callable = (Callable) v.parent().parent();
                 yield (callable instanceof RegisteredType) ? callable : callable.parent();
@@ -442,6 +443,12 @@ public class PostprocessingGenerator extends TypedValueGenerator {
                 setGenericType = CodeBlock.of("_returnValue.setNativeOperations($L, $L)",
                         NativeOperations.getNativeOperationsConstructor(t.anyTypes().getFirst()),
                         NativeOperations.getNativeOperationsConstructor(t.anyTypes().getLast()));
+            else if (genericType && t.lookup().generic() > 0) {
+                if (t.lookup().generic() == 1)
+                    setGenericType = CodeBlock.of("_returnValue.setNativeOperations(_operationsT)");
+                else
+                    setGenericType = CodeBlock.of("_returnValue.setNativeOperations(_operationsT, _operationsU)");
+            }
         }
         if (setGenericType != null)
             builder.beginControlFlow("if (_returnValue != null)")
