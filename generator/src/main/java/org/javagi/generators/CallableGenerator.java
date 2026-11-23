@@ -20,22 +20,20 @@
 package org.javagi.generators;
 
 import org.javagi.gir.Class;
-import org.javagi.gir.Record;
 import org.javagi.javapoet.*;
 import org.javagi.configuration.ClassNames;
 import org.javagi.gir.*;
-import org.javagi.util.NativeOperations;
 
 import javax.lang.model.element.Modifier;
 import java.lang.foreign.FunctionDescriptor;
 import java.lang.foreign.MemorySegment;
 import java.lang.foreign.ValueLayout;
+import java.lang.invoke.MethodType;
 import java.util.*;
 
 import static java.util.Objects.requireNonNull;
-import static org.javagi.util.Conversions.getValueLayout;
 import static java.util.function.Predicate.not;
-import static org.javagi.util.Conversions.nullable;
+import static org.javagi.util.Conversions.*;
 
 public class CallableGenerator {
 
@@ -64,10 +62,6 @@ public class CallableGenerator {
         return 0;
     }
 
-    CodeBlock generateFunctionDescriptorDeclaration() {
-        return CodeBlock.of("$T _fdesc = $L", FunctionDescriptor.class, generateFunctionDescriptor());
-    }
-
     // Add a type variable <M extends GObject & {InterfaceName}> to the method declaration
     void generateTypeVariableForInterface(MethodSpec.Builder builder, Type t) {
         if (hasTypeVariableForInterface)
@@ -87,6 +81,10 @@ public class CallableGenerator {
         builder.addTypeVariable(TypeVariableName.get(
                 "M", i.prerequisiteBaseClass().typeName(), i.typeName()));
         hasTypeVariableForInterface = true;
+    }
+
+    CodeBlock generateFunctionDescriptorDeclaration() {
+        return CodeBlock.of("$T _fdesc = $L", FunctionDescriptor.class, generateFunctionDescriptor());
     }
 
     CodeBlock generateFunctionDescriptor() {
@@ -120,6 +118,54 @@ public class CallableGenerator {
         return CodeBlock.builder().add("$T.$L", FunctionDescriptor.class, isVoid ? "ofVoid" : "of")
                 .add(layouts.stream().collect(CodeBlock.joining(",$W", "(", ")")))
                 .build();
+    }
+
+    CodeBlock generateMethodTypeDeclaration() {
+        return CodeBlock.of("$T _mtype = $L", MethodType.class, generateMethodType());
+    }
+
+    CodeBlock generateMethodType() {
+        List<CodeBlock> carrierClasses = new ArrayList<>();
+        var returnType = callable.returnValue().anyType();
+        boolean isVoid = returnType instanceof Type t && t.isVoid();
+        if (isVoid)
+            carrierClasses.add(CodeBlock.of("void.class"));
+        else
+            carrierClasses.add(generateCarrierClass(returnType));
+
+        if (callable instanceof Signal)
+            carrierClasses.add(CodeBlock.of("$T.class", MemorySegment.class));
+
+        if (callable instanceof Callback cb)
+            for (int i = 0; i < cb.generic(); i++)
+                carrierClasses.add(CodeBlock.of("$T.class", ClassNames.NATIVE_OPERATIONS));
+
+        if (callable.parameters() != null) {
+            var iParam = callable.parameters().instanceParameter();
+            if (iParam != null)
+                carrierClasses.add(generateCarrierClass(iParam.anyType()));
+            carrierClasses.addAll(
+                    callable.parameters().parameters().stream()
+                            .filter(not(Parameter::varargs))
+                            .map(Parameter::anyType)
+                            .map(this::generateCarrierClass)
+                            .toList());
+        }
+
+        if (callable.throws_())
+            carrierClasses.add(CodeBlock.of("$T.class", MemorySegment.class));
+
+        return CodeBlock.builder()
+                .add("$T.methodType", MethodType.class)
+                .add(carrierClasses.stream()
+                        .collect(CodeBlock.joining(",$W", "(", ")")))
+                .build();
+    }
+
+    CodeBlock generateCarrierClass(AnyType anyType) {
+        return anyType instanceof Type type && type.isLong() && !type.isPointer()
+                ? CodeBlock.of("$T.longAsInt() ? int.class : long.class", ClassNames.INTEROP)
+                : CodeBlock.of("$T.class", getCarrierTypeName(anyType, false));
     }
 
     /**

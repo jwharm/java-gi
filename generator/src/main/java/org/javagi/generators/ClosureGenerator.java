@@ -400,14 +400,14 @@ public class ClosureGenerator {
 
         spec.addParameter(Arena.class, "arena")
                 .returns(MemorySegment.class)
-                .addStatement(generator.generateFunctionDescriptorDeclaration());
+                .addStatement(generator.generateFunctionDescriptorDeclaration())
+                .addStatement(generator.generateMethodTypeDeclaration());
         if (closure.hasLong())
-            spec.addStatement("$T _handle = $T.upcallHandle($T.lookup(), $L.class, $T.longAsInt() ? $S : $S, _fdesc)",
-                    MethodHandle.class, ClassNames.INTEROP, MethodHandles.class, className,
-                    ClassNames.INTEROP, "upcall_w64", "upcall");
+            spec.addStatement("$1T _handle = $2T.upcallHandle($3T.lookup(), $4L.class, $2T.longAsInt() ? $5S : $6S, _mtype)",
+                    MethodHandle.class, ClassNames.INTEROP, MethodHandles.class, className, "upcall_w64", "upcall");
         else
-            spec.addStatement("$T _handle = $T.upcallHandle($T.lookup(), $L.class,  _fdesc)",
-                    MethodHandle.class, ClassNames.INTEROP, MethodHandles.class, className);
+            spec.addStatement("$T _handle = $T.upcallHandle($T.lookup(), $L.class, $S, _mtype)",
+                    MethodHandle.class, ClassNames.INTEROP, MethodHandles.class, className, "upcall");
         spec.addStatement("_handle = _handle.bindTo(this)");
 
         // Bind parameters for generic type operations (if any)

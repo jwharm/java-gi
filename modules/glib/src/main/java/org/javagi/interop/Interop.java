@@ -239,21 +239,9 @@ public class Interop {
     }
 
     /**
-     * Create a method handle for the {@code upcall} method in the provided
-     * class.
-     *
-     * @param  cls        the callback class
-     * @param  descriptor the function descriptor for the native function
-     * @return a method handle to use when creating an upcall stub
-     */
-    public static MethodHandle upcallHandle(
-            MethodHandles.Lookup lookup, Class<?> cls, FunctionDescriptor descriptor) {
-        return upcallHandle(lookup, cls, "upcall", descriptor);
-    }
-
-    /**
      * Create a method handle for a method in the provided class.
      *
+     * @param  lookup     the lookup object to use
      * @param  cls        the callback class
      * @param  name       the name of the callback method
      * @param  descriptor the function descriptor for the native function
@@ -261,8 +249,22 @@ public class Interop {
      */
     public static MethodHandle upcallHandle(
             MethodHandles.Lookup lookup, Class<?> cls, String name, FunctionDescriptor descriptor) {
+        return upcallHandle(lookup, cls, name, descriptor.toMethodType());
+    }
+
+    /**
+     * Create a method handle for a method in the provided class.
+     *
+     * @param  lookup     the lookup object to use
+     * @param  cls        the class
+     * @param  name       the name of the method
+     * @param  methodType the method arguments and return type
+     * @return the newly created method handle
+     */
+    public static MethodHandle upcallHandle(
+            MethodHandles.Lookup lookup, Class<?> cls, String name, MethodType methodType) {
         try {
-            return lookup.findVirtual(cls, name, descriptor.toMethodType());
+            return lookup.findVirtual(cls, name, methodType);
         } catch (NoSuchMethodException | IllegalAccessException e) {
             throw new RuntimeException(e);
         }

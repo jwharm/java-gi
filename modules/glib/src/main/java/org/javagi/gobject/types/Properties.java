@@ -781,7 +781,8 @@ public class Properties {
         default MemorySegment toCallback(Arena arena) {
             FunctionDescriptor _fdesc = FunctionDescriptor.ofVoid(
                     ValueLayout.ADDRESS, ValueLayout.JAVA_INT, ValueLayout.ADDRESS, ValueLayout.ADDRESS);
-            MethodHandle _handle = Interop.upcallHandle(MethodHandles.lookup(),GetPropertyCallback.class, _fdesc);
+            MethodHandle _handle = Interop.upcallHandle(
+                    MethodHandles.lookup(), GetPropertyCallback.class, "upcall", _fdesc);
             return Linker.nativeLinker().upcallStub(_handle.bindTo(this), _fdesc, arena);
         }
     }
@@ -811,7 +812,8 @@ public class Properties {
         default MemorySegment toCallback(Arena arena) {
             FunctionDescriptor _fdesc = FunctionDescriptor.ofVoid(
                     ValueLayout.ADDRESS, ValueLayout.JAVA_INT, ValueLayout.ADDRESS, ValueLayout.ADDRESS);
-            MethodHandle _handle = Interop.upcallHandle(MethodHandles.lookup(), SetPropertyCallback.class, _fdesc);
+            MethodHandle _handle = Interop.upcallHandle(
+                    MethodHandles.lookup(), SetPropertyCallback.class, "upcall,", _fdesc);
             return Linker.nativeLinker().upcallStub(_handle.bindTo(this), _fdesc, arena);
         }
     }
