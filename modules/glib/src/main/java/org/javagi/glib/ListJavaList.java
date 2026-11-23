@@ -64,16 +64,7 @@ public class ListJavaList<T> extends AbstractSequentialList<T> {
      */
     public ListJavaList(java.lang.reflect.Type type, Collection<T> other) {
         this(type);
-        List<T> node = glist;
-        for (T elem : other) {
-            if (node == null) {
-                glist = node = new List<>(type);
-                node.writeData(elem);
-            } else {
-                node.append(elem);
-                node = node.readNext();
-            }
-        }
+        addAll(other);
     }
 
     /**
@@ -91,15 +82,24 @@ public class ListJavaList<T> extends AbstractSequentialList<T> {
     }
 
     @Override
+    public boolean addAll(Collection<? extends T> other) {
+        List<T> node = glist == null ? null : glist.last();
+        for (T elem : other) {
+            if (node == null) {
+                add(elem);
+            } else {
+                node.append(elem);
+                node = node.readNext();
+            }
+        }
+        return !other.isEmpty();
+    }
+
+    @Override
     public ListIterator<T> listIterator(int index) {
         var iter = new GListIterator();
-
-        // Skip to the position before the requested index
         for (int i = 0; i < index; i++) {
-            if (iter.hasNext())
-                iter.next();
-            else
-                throw new IndexOutOfBoundsException();
+            iter.next();
         }
         return iter;
     }

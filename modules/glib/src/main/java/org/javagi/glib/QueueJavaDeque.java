@@ -87,7 +87,7 @@ public class QueueJavaDeque<T> extends AbstractQueue<T> implements Deque<T> {
     @Override public boolean offerLast(T t)  { addLast(t);  return true; }
 
     @Override
-    @SuppressWarnings("unchecked") // it's checked
+    @SuppressWarnings("unchecked")
     public boolean removeFirstOccurrence(Object o) {
         try {
             return gqueue.remove((T) o);

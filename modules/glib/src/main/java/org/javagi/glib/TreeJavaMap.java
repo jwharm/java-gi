@@ -36,19 +36,12 @@ public class TreeJavaMap<T, U> extends AbstractMap<T, U> {
     }
 
     @Override
-    public @Nullable U put(T key, U value) {
-        U old = gtree.lookup(key);
-        gtree.insert(key, value);
-        return old;
-    }
-
-    @Override
     public int size() {
         return gtree.nnodes();
     }
 
     @Override
-    @SuppressWarnings("unchecked") // it's checked
+    @SuppressWarnings("unchecked")
     public @Nullable U get(Object key) {
         try {
             return gtree.lookup((T) key);
@@ -58,7 +51,14 @@ public class TreeJavaMap<T, U> extends AbstractMap<T, U> {
     }
 
     @Override
-    @SuppressWarnings("unchecked") // it's checked
+    public @Nullable U put(T key, U value) {
+        U old = gtree.lookup(key);
+        gtree.insert(key, value);
+        return old;
+    }
+
+    @Override
+    @SuppressWarnings("unchecked")
     public @Nullable U remove(Object key) {
         try {
             U old = gtree.lookup((T) key);

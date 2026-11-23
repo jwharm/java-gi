@@ -84,8 +84,15 @@ public class PtrArrayJavaList<T> extends AbstractList<T> {
         return ptrArray.readLen();
     }
 
+    /*
+     * Due to type erasure, the cast to the unbounded generic type `T` in
+     * `contains(Object)` and `indexOf(Object)` will never fail, but in
+     * `findWithEqualFunc` the call to `NativeOperations::write` will throw a
+     * ClassCastException.
+     */
+
     @Override
-    @SuppressWarnings("unchecked") // it's checked
+    @SuppressWarnings("unchecked")
     public boolean contains(Object element) {
         try {
             return ptrArray.findWithEqualFunc((T) element, Objects::equals, null);
@@ -95,12 +102,12 @@ public class PtrArrayJavaList<T> extends AbstractList<T> {
     }
 
     @Override
-    @SuppressWarnings("unchecked") // it's checked
+    @SuppressWarnings("unchecked")
     public int indexOf(Object element) {
         try {
             Out<Integer> index = new Out<>();
             if (ptrArray.findWithEqualFunc((T) element, Objects::equals, index))
-                return index.get();
+                return index.get() instanceof Integer i ? i : -1;
         } catch (ClassCastException _) {
         }
         return -1;

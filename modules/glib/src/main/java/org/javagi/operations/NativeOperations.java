@@ -87,6 +87,7 @@ public interface NativeOperations<A> {
     @SuppressWarnings("unchecked") // Checked with cls.equals(), isAssignableFrom() etc
     static <E> NativeOperations<E> createFor(java.lang.reflect.Type type) {
         return switch (type) {
+            case null -> null;
             case Class<?> cls when MemorySegment.class.isAssignableFrom(cls) ->
                     (NativeOperations<E>) new PointerOperations();
             case Class<?> cls when cls.equals(Boolean.class) || cls.equals(boolean.class) ->
@@ -135,7 +136,7 @@ public interface NativeOperations<A> {
             case ParameterizedType pt when pt.getRawType() instanceof Class<?> cls
                             && Proxy.class.isAssignableFrom(cls) ->
                     (NativeOperations<E>) new BoxedOperations<>(cls);
-            case null, default ->
+            default ->
                     throw new IllegalArgumentException("Unsupported type: " + type.getTypeName());
         };
     }
