@@ -23,6 +23,7 @@ import org.gnome.glib.Sequence;
 import org.gnome.glib.SequenceIter;
 
 import java.util.AbstractSequentialList;
+import java.util.Collection;
 import java.util.ListIterator;
 
 /**
@@ -31,8 +32,34 @@ import java.util.ListIterator;
 public class SequenceJavaList<T> extends AbstractSequentialList<T> {
     private final Sequence<T> gsequence;
 
+    /**
+     * Create a new SequenceJavaList for the provided GSequence.
+     *
+     * @param gsequence the GSequence to use as a Java List
+     */
     public SequenceJavaList(Sequence<T> gsequence) {
         this.gsequence = gsequence;
+    }
+
+    /**
+     * Create a new empty SequenceJavaList..
+     *
+     * @param type the type of the elements, for example `String.class`
+     */
+    public SequenceJavaList(java.lang.reflect.Type type) {
+        this.gsequence = new Sequence<>(type);
+    }
+
+    /**
+     * Create a new SequenceJavaList and copy the elements from {@code other}
+     * into it.
+     *
+     * @param type the type of the elements, for example `String.class`
+     * @param other a Collection to copy into the new GSequence
+     */
+    public SequenceJavaList(java.lang.reflect.Type type, Collection<T> other) {
+        this.gsequence = new Sequence<>(type);
+        addAll(other);
     }
 
     @Override
@@ -43,6 +70,15 @@ public class SequenceJavaList<T> extends AbstractSequentialList<T> {
     @Override
     public int size() {
         return gsequence.getLength();
+    }
+
+    /**
+     * Return the wrapped GSequence.
+     *
+     * @return the GSequence
+     */
+    public Sequence<T> asSequence() {
+        return gsequence;
     }
 
     @Override

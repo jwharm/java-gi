@@ -154,7 +154,7 @@ public class GLibPatch implements Patch {
             /// @param genericTypeT the Java type of the keys `<T>`
             /// @param genericTypeU the Java type of the values `<U>`
             ///
-            public HashTable(java.lang.reflect.Type genericTypeT, java.lang.reflect.Type genericTypeU) {
+            public HashTable($6T genericTypeT, $6T genericTypeU) {
                 $2T<T> _operationsT = $2T.createFor(genericTypeT);
                 $2T<U> _operationsU = $2T.createFor(genericTypeU);
         
@@ -178,9 +178,43 @@ public class GLibPatch implements Patch {
                 $5T.setFreeFunc(this, "g_hash_table_unref");
             }
             """, ClassNames.TYPE_REFERENCE, ClassNames.NATIVE_OPERATIONS, MemorySegment.class,
-                 ClassNames.EXCEPTION_HANDLER, ClassNames.MEMORY_CLEANER);
+                 ClassNames.EXCEPTION_HANDLER, ClassNames.MEMORY_CLEANER, java.lang.reflect.Type.class);
 
-        // Inject "asJavaList()" method in GPtrArray, GSList and GList class
+        var sequence = (Record) ns.select("Sequence#record").getFirst();
+        inject(sequence, """
+            private static final MethodHandle g_sequence_new = Interop.downcallHandle(
+                    "g_sequence_new",
+                    FunctionDescriptor.of(ValueLayout.ADDRESS, ValueLayout.ADDRESS),
+                    false);
+        
+            ///
+            /// Creates a new GSequence.
+            ///
+            /// For the type parameters, use Java class (such as `String.class`). For
+            /// generic types, in which case it can be useful to use a [$1T].
+            ///
+            /// @param genericTypeT the Java type of the keys `<T>`
+            /// @since 2.14
+            ///
+            public Sequence($6T genericType) {
+                $2T<T> operations = $2T.createFor(genericType);
+                $3T _result;
+                $3T freeFunc = Interop.getFreeFunc(operations);
+                try {
+                    _result = ($3T) g_sequence_new.invokeExact(freeFunc);
+                } catch (Throwable _err) {
+                    throw new AssertionError(_err);
+                }
+                $4T.propagateExceptions();
+                this(_result);
+                this._operationsT = operations;
+                $5T.takeOwnership(this);
+                $5T.setFreeFunc(this, "g_sequence_free");
+            }
+            """, ClassNames.TYPE_REFERENCE, ClassNames.NATIVE_OPERATIONS, MemorySegment.class,
+                ClassNames.EXCEPTION_HANDLER, ClassNames.MEMORY_CLEANER, java.lang.reflect.Type.class);
+
+        // Inject "asJavaList()" method in collection classes
         String asJavaList = """
             ///
             /// Wrap this G$1T in a Java List.
@@ -191,6 +225,9 @@ public class GLibPatch implements Patch {
                 return new $1T<T>(this);
             }
             """;
+
+        inject(sequence, asJavaList, ClassName.get("org.javagi.glib", "SequenceJavaList"), List.class);
+
         var ptrArray = (Record) ns.select("PtrArray#record").getFirst();
         inject(ptrArray, asJavaList, ClassName.get("org.javagi.glib", "PtrArrayJavaList"), List.class);
 
