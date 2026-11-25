@@ -813,7 +813,7 @@ public class Properties {
             FunctionDescriptor _fdesc = FunctionDescriptor.ofVoid(
                     ValueLayout.ADDRESS, ValueLayout.JAVA_INT, ValueLayout.ADDRESS, ValueLayout.ADDRESS);
             MethodHandle _handle = Interop.upcallHandle(
-                    MethodHandles.lookup(), SetPropertyCallback.class, "upcall,", _fdesc);
+                    MethodHandles.lookup(), SetPropertyCallback.class, "upcall", _fdesc);
             return Linker.nativeLinker().upcallStub(_handle.bindTo(this), _fdesc, arena);
         }
     }
