@@ -84,10 +84,16 @@ public class SequenceJavaList<T> extends AbstractSequentialList<T> {
 
     @Override
     public ListIterator<T> listIterator(int index) {
-        return new GSequenceIterator(index - 1);
+        return new GSequenceIterator(index);
     }
 
     private class GSequenceIterator implements ListIterator<T> {
+        /*
+         * `iter` always points to the next element. It starts at position 0,
+         * and the first call to next() returns element 0 and moves `iter` to
+         * position 1. At the tail end of the sequence, `iter` points to the
+         * sentinel element.
+         */
         private SequenceIter<T> iter;
 
         public GSequenceIterator(int index) {
@@ -96,18 +102,22 @@ public class SequenceJavaList<T> extends AbstractSequentialList<T> {
 
         @Override
         public boolean hasNext() {
-            return !iter.next().isEnd();
+                return !iter.isEnd();
         }
 
         @Override
         public @Nullable T next() {
+            if (iter.isEnd())
+                throw new IndexOutOfBoundsException();
+
+            T value = iter.get();
             iter = iter.next();
-            return iter.get();
+            return value;
         }
 
         @Override
         public boolean hasPrevious() {
-            return !iter.prev().isBegin();
+            return !iter.isBegin();
         }
 
         @Override
@@ -118,29 +128,27 @@ public class SequenceJavaList<T> extends AbstractSequentialList<T> {
 
         @Override
         public int nextIndex() {
-            return iter.getPosition() + 1;
-        }
-
-        @Override
-        public int previousIndex() {
             return iter.getPosition();
         }
 
         @Override
+        public int previousIndex() {
+            return iter.getPosition() - 1;
+        }
+
+        @Override
         public void remove() {
-            SequenceIter<T> old = iter;
-            iter = iter.prev();
-            old.remove();
+            iter.prev().remove();
         }
 
         @Override
         public void set(@Nullable T t) {
-            iter.set(t);
+            iter.prev().set(t);
         }
 
         @Override
         public void add(@Nullable T t) {
-            iter = iter.next().insertBefore(t);
+            iter.insertBefore(t);
         }
     }
 }
