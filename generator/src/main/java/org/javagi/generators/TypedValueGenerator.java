@@ -57,6 +57,12 @@ class TypedValueGenerator {
         this.genericType = genericType;
     }
 
+    private boolean hasPrimitiveCarrierType() {
+        return (type != null && type.isPrimitive())
+                || (target instanceof Alias a && a.anyType() instanceof Type t && t.isPrimitive())
+                || (target instanceof EnumType);
+    }
+
     /**
      * Check if this type can be null
      */
@@ -88,14 +94,17 @@ class TypedValueGenerator {
                 return true;
         }
 
+        // Fields can always contain null values
+        if (v instanceof Field) {
+            if (type == null)
+                return true;
+
+            // Raw MemorySegments and primitive values are not treated as nullable
+            return !(type.isMemorySegment() || hasPrimitiveCarrierType());
+        }
+
         // It is nullable when it is not a primitive type
-        return ! (type != null
-                    && !type.isPointer()
-                    && (type.isPrimitive()
-                        || (target instanceof Alias a
-                                && a.anyType() instanceof Type t
-                                && t.isPrimitive())
-                        || target instanceof EnumType));
+        return ! (type != null && !type.isPointer() && hasPrimitiveCarrierType());
     }
 
     /**
@@ -132,17 +141,22 @@ class TypedValueGenerator {
                 return false;
         }
 
-        // All pointer types are nullable by default, except for GError**, but
-        // that parameter is hidden from the Java api anyway.
+        // Fields can always contain null values
+        if (v instanceof Field) {
+            if (type == null)
+                return true;
+
+            // Raw MemorySegments and primitive values are not annotated as nullable
+            return !(type.isMemorySegment() || hasPrimitiveCarrierType());
+        }
+
+        // All pointer types are non-null by default, including `gpointer`,
+        // which, when null, will be presented as MemorySegment.NULL.
         if (type != null && type.isPointer())
             return false;
 
         // It is nullable when it is not a primitive type
-        return ! (type != null
-                && !type.isPointer()
-                && (type.isPrimitive()
-                    || (target instanceof Alias a && a.anyType() instanceof Type t && t.isPrimitive())
-                    || target instanceof EnumType));
+        return ! (type != null && !type.isPointer() && hasPrimitiveCarrierType());
     }
 
     TypeName annotated(TypeName typeName) {

@@ -24,6 +24,7 @@ import org.javagi.javapoet.MethodSpec;
 import org.javagi.configuration.ClassNames;
 import org.javagi.gir.*;
 import org.javagi.gir.Record;
+import org.javagi.util.NativeOperations;
 
 import java.lang.Class;
 import java.lang.foreign.Arena;
@@ -61,6 +62,7 @@ public class PreprocessingGenerator extends TypedValueGenerator {
         readOutParameter(builder, longAsInt);
         refGObject(builder);
         refGObjectUpcall(builder);
+        setNativeOperations(builder);
     }
 
     /*
@@ -552,4 +554,39 @@ public class PreprocessingGenerator extends TypedValueGenerator {
         }
     }
 
+    void setNativeOperations(MethodSpec.Builder builder) {
+        if (p.isOutParameter())
+            return;
+
+        // Set the generic type operations for a returned generic instance
+        if (v.anyType() instanceof Type t && t.generic() > 0 && t.lookup() instanceof Record) {
+            var setGenericType = CodeBlock.builder();
+            if (t.genericActual() instanceof RegisteredType rt)
+                setGenericType.add("setGenericType($T.class)", rt.typeName());
+            else if (t.typeVariable() instanceof String tv)
+                setGenericType.add("setNativeOperations(_operations$L)", tv);
+            else if (t.anyTypes().size() == 1)
+                setGenericType.add("setNativeOperations($L)",
+                        NativeOperations.getNativeOperationsConstructor(t.anyTypes().getFirst()));
+            else if (t.anyTypes().size() == 2)
+                setGenericType.add("setNativeOperations($L, $L)",
+                        NativeOperations.getNativeOperationsConstructor(t.anyTypes().getFirst()),
+                        NativeOperations.getNativeOperationsConstructor(t.anyTypes().getLast()));
+            else if (genericType && t.lookup().generic() > 0) {
+                if (t.lookup().generic() == 1)
+                    setGenericType.add("setNativeOperations(_operationsT)");
+                else
+                    setGenericType.add("setNativeOperations(_operationsT, _operationsU)");
+            }
+
+            // Generate "_fooGeneric" variable that will be used as argument to the Java callback method
+            builder.addStatement("$T _$LGeneric", getType(), getName())
+                   .beginControlFlow("if ($1L == null || $2T.NULL.equals($1L))", getName(), MemorySegment.class)
+                       .addStatement("_$LGeneric = null", getName())
+                   .nextControlFlow("else")
+                       .addStatement("_$LGeneric = $L", getName(), marshalNativeToJava(t, CodeBlock.of(getName())))
+                       .addStatement("_$LGeneric.$L", getName(), setGenericType.build())
+                   .endControlFlow();
+        }
+    }
 }

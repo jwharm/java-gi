@@ -19,10 +19,7 @@
 
 package org.javagi.generators;
 
-import org.javagi.javapoet.CodeBlock;
-import org.javagi.javapoet.FieldSpec;
-import org.javagi.javapoet.MethodSpec;
-import org.javagi.javapoet.TypeName;
+import org.javagi.javapoet.*;
 import org.javagi.configuration.ClassNames;
 import org.javagi.gir.*;
 import org.javagi.gir.Class;
@@ -141,7 +138,21 @@ public class FieldGenerator extends TypedValueGenerator {
         } else {
             spec.addStatement("$1T _result = ($1T) $2T.$3L.get(handle(), 0)",
                         carrierType, f.parent().helperClass(), fieldName());
-            new PostprocessingGenerator(f).marshalReturnValue(spec);
+
+            var postProcessor = new PostprocessingGenerator(f);
+            postProcessor.useGenericType(f.parent().generic() > 0);
+
+            // Marshal "_result" to "_returnValue"
+            if (f.anyType() instanceof Type t && t.typeVariable() instanceof String tv)
+                spec.addStatement("$1T _returnValue = ($1T) $2L",
+                        TypeVariableName.get(tv), postProcessor.marshalNativeToJava(CodeBlock.of("_result"), false));
+            else
+                spec.addStatement("$T _returnValue = $L",
+                        postProcessor.getType(), postProcessor.marshalNativeToJava(CodeBlock.of("_result"), false));
+
+            // Generate postprocessing statements
+            postProcessor.generate(spec);
+
             return spec.addStatement("return _returnValue")
                        .build();
         }

@@ -25,14 +25,12 @@ import org.javagi.configuration.ClassNames;
 import org.javagi.gir.*;
 import org.javagi.gir.Class;
 import org.javagi.gir.Record;
-import org.javagi.javapoet.TypeVariableName;
 import org.javagi.util.NativeOperations;
 import org.jspecify.annotations.Nullable;
 
 import java.lang.foreign.ValueLayout;
 import java.util.List;
 
-import static java.util.Objects.requireNonNull;
 import static org.javagi.util.CollectionUtils.listOfNonNull;
 import static org.javagi.util.Conversions.primitiveClassName;
 import static org.javagi.util.Conversions.toJavaBaseType;
@@ -55,6 +53,7 @@ public class PostprocessingGenerator extends TypedValueGenerator {
         freeGBytes(builder);
         freeGString(builder);
         unrefGObject(builder);
+        setNativeOperations(builder);
         takeOwnership(builder);
         scope(builder);
         reinterpretReturnedSegment(builder);
@@ -202,7 +201,9 @@ public class PostprocessingGenerator extends TypedValueGenerator {
     // * GBytes and GString have their own postprocessing
     // * GTypeInstance/Class/Interface are special cases
     private void takeOwnership(MethodSpec.Builder builder) {
-        requireNonNull(func);
+        if (func == null)
+            return;
+
         if (v instanceof Parameter p && !p.isOutParameter())
             return;
 
@@ -321,7 +322,9 @@ public class PostprocessingGenerator extends TypedValueGenerator {
     }
 
     private void reinterpretReturnedSegment(MethodSpec.Builder builder) {
-        requireNonNull(func);
+        if (func == null)
+            return;
+
         var cIdentifier = func.callableAttrs().cIdentifier();
         if (cIdentifier == null)
             return;
@@ -337,6 +340,48 @@ public class PostprocessingGenerator extends TypedValueGenerator {
 
         else if ("g_boxed_copy".equals(cIdentifier))
             builder.addStatement("if (srcBoxed != null) _returnValue = _returnValue.reinterpret(srcBoxed.byteSize())");
+    }
+
+    void setNativeOperations(MethodSpec.Builder builder) {
+        if (! (v instanceof Field || v instanceof ReturnValue || (v instanceof Parameter p && p.isOutParameter())))
+            return;
+
+        String identifier = switch (v) {
+            case Field _, ReturnValue _ -> "_returnValue";
+            case Parameter _ -> getName() + ".get()";
+            default -> throw new IllegalStateException("Unexpected value: " + v);
+        };
+
+        // Set the generic type operations for a returned generic instance
+        if (v.anyType() instanceof Type t && t.generic() > 0 && t.lookup() instanceof Record) {
+            CodeBlock.Builder setGenericType = CodeBlock.builder().add("$L.", identifier);
+            if (t.genericActual() instanceof RegisteredType rt)
+                setGenericType.add("setGenericType($T.class)", rt.typeName());
+            else if (t.typeVariable() instanceof String tv)
+                setGenericType.add("setNativeOperations(_operations$L)", tv);
+            else if (t.anyTypes().size() == 1)
+                setGenericType.add("setNativeOperations($L)",
+                        NativeOperations.getNativeOperationsConstructor(t.anyTypes().getFirst()));
+            else if (t.anyTypes().size() == 2)
+                setGenericType.add("setNativeOperations($L, $L)",
+                        NativeOperations.getNativeOperationsConstructor(t.anyTypes().getFirst()),
+                        NativeOperations.getNativeOperationsConstructor(t.anyTypes().getLast()));
+            else if (genericType && t.lookup().generic() > 0) {
+                if (t.lookup().generic() == 1)
+                    setGenericType.add("setNativeOperations(_operationsT)");
+                else
+                    setGenericType.add("setNativeOperations(_operationsT, _operationsU)");
+            } else {
+                return;
+            }
+
+            if (v instanceof Parameter)
+                builder.beginControlFlow("if ($L != null && $L != null)", getName(), identifier);
+            else
+                builder.beginControlFlow("if ($L != null)", identifier);
+            builder.addStatement("$L", setGenericType.build())
+                   .endControlFlow();
+        }
     }
 
     private void writePrimitiveAliasPointer(MethodSpec.Builder builder) {
@@ -408,51 +453,5 @@ public class PostprocessingGenerator extends TypedValueGenerator {
                 && p.transferOwnership() != TransferOwnership.NONE) {
             builder.addStatement("$1T.freeGString($2L)", ClassNames.INTEROP, getName());
         }
-    }
-
-    // Prepare a statement that marshals the return value to Java
-    void marshalReturnValue(MethodSpec.Builder builder) {
-        Node parent =  switch (v) {
-            case Field _, Property _, Constant _ -> v.parent();
-            case ReturnValue _ -> v.parent().parent();
-            case InstanceParameter _, Parameter _ -> {
-                var callable = (Callable) v.parent().parent();
-                yield (callable instanceof RegisteredType) ? callable : callable.parent();
-            }
-        };
-        useGenericType(parent instanceof RegisteredType rt && rt.generic() > 0);
-        if (v.anyType() instanceof Type t && t.typeVariable() instanceof String tv) {
-            builder.addStatement("$1T _returnValue = ($1T) $2L",
-                    TypeVariableName.get(tv), marshalNativeToJava(CodeBlock.of("_result"), false));
-        } else {
-            builder.addStatement("$T _returnValue = $L",
-                    getType(), marshalNativeToJava(CodeBlock.of("_result"), false));
-        }
-
-        // Set the generic type operations for a returned generic instance
-        CodeBlock setGenericType = null;
-        if (v.anyType() instanceof Type t && t.generic() > 0 && t.lookup() instanceof Record) {
-            if (t.genericActual() instanceof RegisteredType rt)
-                setGenericType = CodeBlock.of("_returnValue.setGenericType($T.class)", rt.typeName());
-            else if (t.typeVariable() instanceof String tv)
-                setGenericType = CodeBlock.of("_returnValue.setNativeOperations(_operations$L)", tv);
-            else if (t.anyTypes().size() == 1)
-                setGenericType = CodeBlock.of("_returnValue.setNativeOperations($L)",
-                        NativeOperations.getNativeOperationsConstructor(t.anyTypes().getFirst()));
-            else if (t.anyTypes().size() == 2)
-                setGenericType = CodeBlock.of("_returnValue.setNativeOperations($L, $L)",
-                        NativeOperations.getNativeOperationsConstructor(t.anyTypes().getFirst()),
-                        NativeOperations.getNativeOperationsConstructor(t.anyTypes().getLast()));
-            else if (genericType && t.lookup().generic() > 0) {
-                if (t.lookup().generic() == 1)
-                    setGenericType = CodeBlock.of("_returnValue.setNativeOperations(_operationsT)");
-                else
-                    setGenericType = CodeBlock.of("_returnValue.setNativeOperations(_operationsT, _operationsU)");
-            }
-        }
-        if (setGenericType != null)
-            builder.beginControlFlow("if (_returnValue != null)")
-                   .addStatement("$L", setGenericType)
-                   .endControlFlow();
     }
 }

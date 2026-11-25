@@ -25,7 +25,6 @@ import org.javagi.configuration.ClassNames;
 import org.javagi.gir.*;
 import org.javagi.util.Conversions;
 import org.javagi.gir.Class;
-import org.javagi.util.NativeOperations;
 
 import javax.lang.model.element.Modifier;
 import java.lang.foreign.Arena;
@@ -164,8 +163,6 @@ public class MethodGenerator {
             // Return type
             if (func.returnsSelf() && func.parent() instanceof RegisteredType rt)
                 builder.returns(rt.typeName());
-            else if (returnValue.anyType() instanceof Type t && t.typeVariable() instanceof String tv)
-                builder.returns(TypeVariableName.get(tv));
             else {
                 if (returnValue.anyType() instanceof Type t && t.requiresTypeVariableForInterface())
                     generator.generateTypeVariableForInterface(builder, t);
@@ -309,6 +306,8 @@ public class MethodGenerator {
         // Marshal return value and handle ownership transfer
         else if (!returnValue.anyType().isVoid()) {
             var postProcessor = new PostprocessingGenerator(returnValue);
+            postProcessor.useGenericType(func.parent() instanceof RegisteredType rt && rt.generic() > 0);
+
             // First check for NULL
             if (postProcessor.checkNull()) {
                 builder.beginControlFlow("if (_result == null || _result.equals($T.NULL))",
@@ -328,12 +327,16 @@ public class MethodGenerator {
             refReturnedGObject();
 
             // Marshal "_result" to "_returnValue"
-            postProcessor.marshalReturnValue(builder);
+            if (returnValue.anyType() instanceof Type t && t.typeVariable() instanceof String tv)
+                builder.addStatement("$1T _returnValue = ($1T) $2L",
+                        TypeVariableName.get(tv), postProcessor.marshalNativeToJava(CodeBlock.of("_result"), false));
+            else
+                builder.addStatement("$T _returnValue = $L",
+                        postProcessor.getType(), postProcessor.marshalNativeToJava(CodeBlock.of("_result"), false));
 
             // Generate postprocessing statements
             postProcessor.generate(builder);
 
-            // Return "_returnValue"
             builder.addStatement("return _returnValue");
         }
 
