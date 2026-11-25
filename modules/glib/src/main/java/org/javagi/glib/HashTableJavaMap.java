@@ -37,7 +37,7 @@ public class HashTableJavaMap<T, U> extends AbstractMap<T, U> {
     }
 
     @Override
-    public @Nullable U put(T key, U value) {
+    public @Nullable U put(@Nullable T key, @Nullable U value) {
         U old = hashTable.lookup(key);
         if (hashTable.insert(key, value))
             return null;
@@ -51,37 +51,35 @@ public class HashTableJavaMap<T, U> extends AbstractMap<T, U> {
     }
 
     @Override
-    @SuppressWarnings("unchecked") // it's checked
-    public boolean containsKey(Object key) {
+    @SuppressWarnings("unchecked")
+    public boolean containsKey(@Nullable Object key) {
         try {
             return hashTable.contains((T) key);
-        } catch (ClassCastException cce) {
+        } catch (ClassCastException _) {
             return false;
         }
     }
 
     @Override
-    @SuppressWarnings("unchecked") // it's checked
-    public @Nullable U get(Object key) {
+    @SuppressWarnings("unchecked")
+    public @Nullable U get(@Nullable Object key) {
         try {
             return hashTable.lookup((T) key);
-        } catch (ClassCastException cce) {
+        } catch (ClassCastException _) {
             return null;
         }
     }
 
     @Override
-    @SuppressWarnings("unchecked") // it's checked
-    public @Nullable U remove(Object key) {
+    @SuppressWarnings("unchecked")
+    public @Nullable U remove(@Nullable Object key) {
         try {
             U old = hashTable.lookup((T) key);
             if (hashTable.remove((T) key))
                 return old;
-            else
-                return null;
-        } catch (ClassCastException cce) {
-            return null;
+        } catch (ClassCastException _) {
         }
+        return null;
     }
 
     @Override
@@ -134,7 +132,7 @@ public class HashTableJavaMap<T, U> extends AbstractMap<T, U> {
         }
     }
 
-    private record OutValueEntry<T, U>(Out<T> key, Out<U> val) implements Entry<T, U> {
+    record OutValueEntry<T, U>(Out<T> key, Out<U> val) implements Entry<T, U> {
         @Override
         public @Nullable T getKey() {
             return key.get();
@@ -146,7 +144,7 @@ public class HashTableJavaMap<T, U> extends AbstractMap<T, U> {
         }
 
         @Override
-        public @Nullable U setValue(U value) {
+        public @Nullable U setValue(@Nullable U value) {
             U old = val.get();
             val.set(value);
             return old;

@@ -85,9 +85,10 @@ public interface NativeOperations<A> {
     /// @return a NativeOperations instance for the requested type
     /// @throws IllegalArgumentException when [E] is not a supported type.
     @SuppressWarnings("unchecked") // Checked with cls.equals(), isAssignableFrom() etc
-    static <E> NativeOperations<E> createFor(java.lang.reflect.Type type) {
+    static <E> NativeOperations<E> createFor(java.lang.reflect.@Nullable Type type) {
         return switch (type) {
-            case null -> null;
+            case null ->
+                    new NullOperations<>();
             case Class<?> cls when MemorySegment.class.isAssignableFrom(cls) ->
                     (NativeOperations<E>) new PointerOperations();
             case Class<?> cls when cls.equals(Boolean.class) || cls.equals(boolean.class) ->

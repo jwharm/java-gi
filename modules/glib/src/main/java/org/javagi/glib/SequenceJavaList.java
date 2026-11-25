@@ -21,6 +21,7 @@ package org.javagi.glib;
 
 import org.gnome.glib.Sequence;
 import org.gnome.glib.SequenceIter;
+import org.jspecify.annotations.Nullable;
 
 import java.util.AbstractSequentialList;
 import java.util.Collection;
@@ -42,7 +43,7 @@ public class SequenceJavaList<T> extends AbstractSequentialList<T> {
     }
 
     /**
-     * Create a new empty SequenceJavaList..
+     * Create a new empty SequenceJavaList.
      *
      * @param type the type of the elements, for example `String.class`
      */
@@ -95,22 +96,22 @@ public class SequenceJavaList<T> extends AbstractSequentialList<T> {
 
         @Override
         public boolean hasNext() {
-            return iter.next().isEnd();
+            return !iter.next().isEnd();
         }
 
         @Override
-        public T next() {
+        public @Nullable T next() {
             iter = iter.next();
             return iter.get();
         }
 
         @Override
         public boolean hasPrevious() {
-            return iter.prev().isBegin();
+            return !iter.prev().isBegin();
         }
 
         @Override
-        public T previous() {
+        public @Nullable T previous() {
             iter = iter.prev();
             return iter.get();
         }
@@ -122,7 +123,7 @@ public class SequenceJavaList<T> extends AbstractSequentialList<T> {
 
         @Override
         public int previousIndex() {
-            return iter.getPosition() - 1;
+            return iter.getPosition();
         }
 
         @Override
@@ -133,12 +134,12 @@ public class SequenceJavaList<T> extends AbstractSequentialList<T> {
         }
 
         @Override
-        public void set(T t) {
+        public void set(@Nullable T t) {
             iter.set(t);
         }
 
         @Override
-        public void add(T t) {
+        public void add(@Nullable T t) {
             iter = iter.next().insertBefore(t);
         }
     }

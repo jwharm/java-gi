@@ -124,7 +124,7 @@ public class ListJavaList<T> extends AbstractSequentialList<T> {
         }
 
         @Override
-        public T next() {
+        public @Nullable T next() {
             if (next == null)
                 throw new IndexOutOfBoundsException();
 
@@ -141,7 +141,7 @@ public class ListJavaList<T> extends AbstractSequentialList<T> {
         }
 
         @Override
-        public T previous() {
+        public @Nullable T previous() {
             if (prev == null)
                 throw new IndexOutOfBoundsException();
 

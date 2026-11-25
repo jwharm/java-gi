@@ -32,6 +32,7 @@ import java.util.Map;
 import static org.javagi.util.CollectionUtils.listOfNonNull;
 import static java.util.Collections.emptyList;
 import static org.javagi.util.CollectionUtils.mapOf;
+import static org.javagi.util.Conversions.nullable;
 
 public class GLibPatch implements Patch {
     @Override
@@ -178,7 +179,7 @@ public class GLibPatch implements Patch {
                 $5T.setFreeFunc(this, "g_hash_table_unref");
             }
             """, ClassNames.TYPE_REFERENCE, ClassNames.NATIVE_OPERATIONS, MemorySegment.class,
-                 ClassNames.EXCEPTION_HANDLER, ClassNames.MEMORY_CLEANER, java.lang.reflect.Type.class);
+                 ClassNames.EXCEPTION_HANDLER, ClassNames.MEMORY_CLEANER, nullable(java.lang.reflect.Type.class));
 
         var sequence = (Record) ns.select("Sequence#record").getFirst();
         inject(sequence, """
@@ -212,7 +213,7 @@ public class GLibPatch implements Patch {
                 $5T.setFreeFunc(this, "g_sequence_free");
             }
             """, ClassNames.TYPE_REFERENCE, ClassNames.NATIVE_OPERATIONS, MemorySegment.class,
-                ClassNames.EXCEPTION_HANDLER, ClassNames.MEMORY_CLEANER, java.lang.reflect.Type.class);
+                ClassNames.EXCEPTION_HANDLER, ClassNames.MEMORY_CLEANER, nullable(java.lang.reflect.Type.class));
 
         // Inject "asJavaList()" method in collection classes
         String asJavaList = """

@@ -178,10 +178,10 @@ public class MethodGenerator {
         // Parameters for constructors with generic parameters
         if (!parentIsGObject && generic > 0) {
             // Add a parameter to initialize the native operations for the generic parameter.
-            builder.addParameter(java.lang.reflect.Type.class, "genericTypeT")
+            builder.addParameter(nullable(java.lang.reflect.Type.class), "genericTypeT")
                     .addStatement("$1T<T> _operationsT = $1T.createFor(genericTypeT)", ClassNames.NATIVE_OPERATIONS);
             if (generic == 2)
-                builder.addParameter(java.lang.reflect.Type.class, "genericTypeU")
+                builder.addParameter(nullable(java.lang.reflect.Type.class), "genericTypeU")
                         .addStatement("$1T<U> _operationsU = $1T.createFor(genericTypeU)", ClassNames.NATIVE_OPERATIONS);
         }
 

@@ -42,7 +42,7 @@ public class TreeJavaMap<T, U> extends AbstractMap<T, U> {
 
     @Override
     @SuppressWarnings("unchecked")
-    public @Nullable U get(Object key) {
+    public @Nullable U get(@Nullable Object key) {
         try {
             return gtree.lookup((T) key);
         } catch (ClassCastException cce) {
@@ -59,7 +59,7 @@ public class TreeJavaMap<T, U> extends AbstractMap<T, U> {
 
     @Override
     @SuppressWarnings("unchecked")
-    public @Nullable U remove(Object key) {
+    public @Nullable U remove(@Nullable Object key) {
         try {
             U old = gtree.lookup((T) key);
             if (gtree.remove((T) key))

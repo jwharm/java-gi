@@ -26,6 +26,7 @@ import org.jspecify.annotations.Nullable;
 import java.util.AbstractQueue;
 import java.util.Deque;
 import java.util.Iterator;
+import java.util.Objects;
 
 /**
  * Use a GQueue as a Java Deque.
@@ -43,52 +44,52 @@ public class QueueJavaDeque<T> extends AbstractQueue<T> implements Deque<T> {
     }
 
     @Override
-    public T peekFirst() {
+    public @Nullable T peekFirst() {
         return gqueue.peekHead();
     }
 
     @Override
-    public T peekLast() {
+    public @Nullable T peekLast() {
         return gqueue.peekTail();
     }
 
     @Override
-    public T removeFirst() {
+    public @Nullable T removeFirst() {
         return gqueue.popHead();
     }
 
     @Override
-    public T removeLast() {
+    public @Nullable T removeLast() {
         return gqueue.popTail();
     }
 
     @Override
-    public void addFirst(T t) {
+    public void addFirst(@Nullable T t) {
         gqueue.pushHead(t);
     }
 
     @Override
-    public void addLast(T t) {
+    public void addLast(@Nullable T t) {
         gqueue.pushTail(t);
     }
 
-    @Override public T peek()                { return peekFirst();       }
-    @Override public T getFirst()            { return peekFirst();       }
-    @Override public T getLast()             { return peekLast();        }
+    @Override public @Nullable T peek()                { return peekFirst();       }
+    @Override public @Nullable T getFirst()            { return peekFirst();       }
+    @Override public @Nullable T getLast()             { return peekLast();        }
 
-    @Override public T pop()                 { return removeFirst();     }
-    @Override public T poll()                { return removeFirst();     }
-    @Override public T pollFirst()           { return removeFirst();     }
-    @Override public T pollLast()            { return removeLast();      }
+    @Override public @Nullable T pop()                 { return removeFirst();     }
+    @Override public @Nullable T poll()                { return removeFirst();     }
+    @Override public @Nullable T pollFirst()           { return removeFirst();     }
+    @Override public @Nullable T pollLast()            { return removeLast();      }
 
-    @Override public void    push(T t)       { addFirst(t);              }
-    @Override public boolean offer(T t)      { addFirst(t); return true; }
-    @Override public boolean offerFirst(T t) { addFirst(t); return true; }
-    @Override public boolean offerLast(T t)  { addLast(t);  return true; }
+    @Override public void    push(@Nullable T t)       { addFirst(t);              }
+    @Override public boolean offer(@Nullable T t)      { addFirst(t); return true; }
+    @Override public boolean offerFirst(@Nullable T t) { addFirst(t); return true; }
+    @Override public boolean offerLast(@Nullable T t)  { addLast(t);  return true; }
 
     @Override
     @SuppressWarnings("unchecked")
-    public boolean removeFirstOccurrence(Object o) {
+    public boolean removeFirstOccurrence(@Nullable Object o) {
         try {
             return gqueue.remove((T) o);
         } catch (ClassCastException _) {
@@ -101,18 +102,16 @@ public class QueueJavaDeque<T> extends AbstractQueue<T> implements Deque<T> {
      * tail, so we walk through the GSList backwards and use `remove_link()`.
      */
     @Override
-    public boolean removeLastOccurrence(Object o) {
+    public boolean removeLastOccurrence(@Nullable Object o) {
         List<T> curr = gqueue.peekTailLink();
         while (curr != null) {
-            if (o.equals(curr.readData())) {
+            if (Objects.equals(o, curr.readData())) {
                 List<T> prev = curr.readPrev();
-                if (prev != null) {
+                if (prev != null)
                     prev.removeLink(curr);
-                    return true;
-                } else {
+                else
                     gqueue.popHead();
-                    return true;
-                }
+                return true;
             }
             curr = curr.readPrev();
         }
@@ -148,7 +147,7 @@ public class QueueJavaDeque<T> extends AbstractQueue<T> implements Deque<T> {
         }
 
         @Override
-        public T next() {
+        public @Nullable T next() {
             if (next == null)
                 throw new IndexOutOfBoundsException();
 
@@ -190,7 +189,7 @@ public class QueueJavaDeque<T> extends AbstractQueue<T> implements Deque<T> {
         }
 
         @Override
-        public T next() {
+        public @Nullable T next() {
             if (next == null)
                 throw new IndexOutOfBoundsException();
 

@@ -93,7 +93,7 @@ public class PtrArrayJavaList<T> extends AbstractList<T> {
 
     @Override
     @SuppressWarnings("unchecked")
-    public boolean contains(Object element) {
+    public boolean contains(@Nullable Object element) {
         try {
             return ptrArray.findWithEqualFunc((T) element, Objects::equals, null);
         } catch (ClassCastException cce) {
@@ -103,7 +103,7 @@ public class PtrArrayJavaList<T> extends AbstractList<T> {
 
     @Override
     @SuppressWarnings("unchecked")
-    public int indexOf(Object element) {
+    public int indexOf(@Nullable Object element) {
         try {
             Out<Integer> index = new Out<>();
             if (ptrArray.findWithEqualFunc((T) element, Objects::equals, index))
@@ -121,7 +121,7 @@ public class PtrArrayJavaList<T> extends AbstractList<T> {
     }
 
     @Override
-    public @Nullable T set(int index, T element) {
+    public @Nullable T set(int index, @Nullable T element) {
         MemorySegment seg = ptrArray.readPdata().reinterpret(SIZE_T * size());
         MemorySegment ptr = seg.getAtIndex(ValueLayout.ADDRESS, index);
         T prev = operations.read(ptr);
@@ -130,13 +130,13 @@ public class PtrArrayJavaList<T> extends AbstractList<T> {
     }
 
     @Override
-    public boolean add(T t) {
+    public boolean add(@Nullable T t) {
         ptrArray.add(t);
         return true;
     }
 
     @Override
-    public void add(int index, T element) {
+    public void add(int index, @Nullable T element) {
         if (index == size())
             ptrArray.insert(-1, element);
         else
@@ -144,7 +144,7 @@ public class PtrArrayJavaList<T> extends AbstractList<T> {
     }
 
     @Override
-    public T remove(int index) {
+    public @Nullable T remove(int index) {
         return ptrArray.removeIndex(index);
     }
 

@@ -124,7 +124,7 @@ public class SListJavaList<T> extends AbstractSequentialList<T> {
         }
 
         @Override
-        public T next() {
+        public @Nullable T next() {
             if (next == null)
                 throw new IndexOutOfBoundsException();
 
@@ -141,7 +141,7 @@ public class SListJavaList<T> extends AbstractSequentialList<T> {
         }
 
         @Override
-        public T previous() {
+        public @Nullable T previous() {
             throw new UnsupportedOperationException();
         }
 
@@ -191,7 +191,7 @@ public class SListJavaList<T> extends AbstractSequentialList<T> {
          * directly after `add()` or `remove()`. In our case, it's fine.
          */
         @Override
-        public void set(T t) {
+        public void set(@Nullable T t) {
             if (curr == null)
                 throw new IllegalStateException();
 
@@ -199,7 +199,7 @@ public class SListJavaList<T> extends AbstractSequentialList<T> {
         }
 
         @Override
-        public void add(T t) {
+        public void add(@Nullable T t) {
             /*
              * Inserts a new element between `curr` and `next`.
              * Before: prev[A] -> curr[B]   -> next[C]

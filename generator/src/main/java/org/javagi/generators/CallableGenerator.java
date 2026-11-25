@@ -419,9 +419,9 @@ public class CallableGenerator {
         // Parameters for constructors with generic parameters
         if (!parentIsGObject && generic > 0) {
             // Add a parameter to initialize the native operations for the generic parameter.
-            builder.addParameter(java.lang.reflect.Type.class, "genericTypeT");
+            builder.addParameter(nullable(java.lang.reflect.Type.class), "genericTypeT");
             if (generic == 2)
-                builder.addParameter(java.lang.reflect.Type.class, "genericTypeU");
+                builder.addParameter(nullable(java.lang.reflect.Type.class), "genericTypeU");
         }
 
         // Parameters
