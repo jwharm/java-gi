@@ -628,6 +628,10 @@ class TypedValueGenerator {
                 return CodeBlock.of("$T.get$LArray($L, $L)",
                         ClassNames.INTEROP, primitive, identifier, transfer());
 
+            if (target instanceof Record && !type.isPointer())
+                return CodeBlock.of("$1T.getStructArray($2L, $3T.class, $4L, $3T.getMemoryLayout())",
+                        ClassNames.INTEROP, identifier, target.typeName(), target.constructorName());
+
             if (target == null)
                 throw new IllegalStateException("Target is null for type " + type);
 
@@ -660,13 +664,13 @@ class TypedValueGenerator {
             return CodeBlock.of("$T.fromNativeArray($L, $L, $L)",
                     target.typeName(), identifier, size, transfer());
 
-        if (type.isPrimitive() && array != null && array.anyType() instanceof Type)
-            return CodeBlock.of("$T.get$LArray($L, $L, $L)",
-                    ClassNames.INTEROP, primitive, identifier, size, transfer());
-
         if (type.isPrimitive())
             return CodeBlock.of("$T.get$LArray($L, $L, $L)",
                     ClassNames.INTEROP, primitive, identifier, size, transfer());
+
+        if (target instanceof Record && !type.isPointer())
+            return CodeBlock.of("$1T.getStructArray($2L, (int) $3L, $4T.class, $5L, $4T.getMemoryLayout())",
+                    ClassNames.INTEROP, identifier, size, target.typeName(), target.constructorName());
 
         if (target == null)
             throw new IllegalStateException("Target is null for type " + type);
