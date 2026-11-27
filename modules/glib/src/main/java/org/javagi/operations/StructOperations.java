@@ -33,7 +33,7 @@ import static java.lang.foreign.MemorySegment.NULL;
 import static java.lang.foreign.ValueLayout.ADDRESS;
 import static java.util.Objects.requireNonNull;
 
-public class StructOperations<B extends Proxy> implements NativeOperations<B> {
+public final class StructOperations<B extends Proxy> extends NativeOperations<B> {
     private final Function<MemorySegment, B> constructor;
     private final long instanceSize;
 

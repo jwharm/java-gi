@@ -23,7 +23,7 @@ import org.jspecify.annotations.Nullable;
 
 import java.lang.foreign.MemorySegment;
 
-public class NullOperations<A> implements NativeOperations<A> {
+public final class NullOperations<A> extends NativeOperations<A> {
     public @Nullable A read(@Nullable MemorySegment address) {
         return null;
     }

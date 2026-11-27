@@ -28,7 +28,7 @@ import java.lang.foreign.MemorySegment;
 import static java.lang.foreign.ValueLayout.*;
 import static java.util.Objects.requireNonNull;
 
-public class LongOperations implements NativeOperations<Long> {
+public final class LongOperations extends NativeOperations<Long> {
     public Long read(@Nullable MemorySegment address) {
         return address == null ? 0 : Interop.getLong(address);
     }

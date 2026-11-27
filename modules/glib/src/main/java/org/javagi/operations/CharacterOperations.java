@@ -28,7 +28,7 @@ import java.lang.foreign.MemorySegment;
 import static java.lang.foreign.ValueLayout.JAVA_CHAR;
 import static java.util.Objects.requireNonNull;
 
-public class CharacterOperations implements NativeOperations<Character> {
+public final class CharacterOperations extends NativeOperations<Character> {
     public Character read(@Nullable MemorySegment address) {
         return address == null ? 0 : Interop.getCharacter(address);
     }

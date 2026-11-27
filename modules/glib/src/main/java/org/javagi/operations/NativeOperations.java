@@ -23,6 +23,7 @@ import org.gnome.glib.Type;
 import org.gnome.gobject.GObject;
 import org.javagi.base.Filename;
 import org.javagi.base.Proxy;
+import org.javagi.base.TransferOwnership;
 import org.javagi.gobject.BoxedUtil;
 import org.javagi.gobject.annotations.Flags;
 import org.javagi.gobject.types.TypeCache;
@@ -33,7 +34,7 @@ import java.lang.foreign.MemorySegment;
 import java.lang.reflect.ParameterizedType;
 import java.util.Set;
 
-/// This interface defines operations to perform on a datatype that Java-GI can
+/// This class defines operations to perform on a datatype that Java-GI can
 /// marshal between Java and native code:
 ///
 /// - [read] a Java object from native memory
@@ -42,26 +43,31 @@ import java.util.Set;
 /// - [free] the native memory (or decrease reference count) for a Java object
 ///
 /// @param <A> The Java class of the datatype
-public interface NativeOperations<A> {
+public abstract class NativeOperations<A> {
+    private TransferOwnership ownership = TransferOwnership.NONE;
+
+    public void setOwnership(TransferOwnership ownership) {
+        this.ownership = ownership;
+    }
 
     /** Read a Java object from native memory */
-    @Nullable A read(@Nullable MemorySegment address);
+    public abstract @Nullable A read(@Nullable MemorySegment address);
 
     /// Write a Java object to native memory (not copying or increasing the
     /// reference count).
     /// For primitive values, strings and byte arrays, a `copy` call is
     /// identical to a `write` call.
-    MemorySegment write(@Nullable A value);
+    public abstract MemorySegment write(@Nullable A value);
 
     /// Copy the native memory (or increase reference count) for a Java object.
     /// For primitive values, strings and byte arrays, a `copy` call is
     /// identical to a `write` call.
-    default MemorySegment copy(@Nullable A value) {
+    public MemorySegment copy(@Nullable A value) {
         return write(value);
     }
 
     /// Free the native memory (or decrease reference count) for a Java object
-    void free(@Nullable MemorySegment address);
+    public abstract void free(@Nullable MemorySegment address);
 
     /// Create a NativeOperations instance for the requested type.
     /// The [TypeReference] can be used to specify generic type parameters.
@@ -72,7 +78,7 @@ public interface NativeOperations<A> {
     /// @return a NativeOperations instance for the requested type
     /// @throws IllegalArgumentException when [E] is not a supported type.
     /// @throws IllegalArgumentException when [E] is not a supported type.
-    static <E> NativeOperations<E> createFor(TypeReference<E> typeRef) {
+    public static <E> NativeOperations<E> createFor(TypeReference<E> typeRef) {
         return createFor(typeRef.getType());
     }
 
@@ -85,7 +91,7 @@ public interface NativeOperations<A> {
     /// @return a NativeOperations instance for the requested type
     /// @throws IllegalArgumentException when [E] is not a supported type.
     @SuppressWarnings("unchecked") // Checked with cls.equals(), isAssignableFrom() etc
-    static <E> NativeOperations<E> createFor(java.lang.reflect.@Nullable Type type) {
+    public static <E> NativeOperations<E> createFor(java.lang.reflect.@Nullable Type type) {
         return switch (type) {
             case null ->
                     new NullOperations<>();
@@ -140,5 +146,18 @@ public interface NativeOperations<A> {
             default ->
                     throw new IllegalArgumentException("Unsupported type: " + type.getTypeName());
         };
+    }
+
+    @Override
+    public int hashCode() {
+        return 31 * getClass().hashCode() + ownership.hashCode();
+    }
+
+    @Override
+    public boolean equals(@Nullable Object o) {
+        if (this == o) return true;
+        if (o == null || !getClass().equals(o.getClass())) return false;
+        NativeOperations<?> no = (NativeOperations<?>) o;
+        return ownership.equals(no.ownership);
     }
 }

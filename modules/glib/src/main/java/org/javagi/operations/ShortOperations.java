@@ -28,7 +28,7 @@ import java.lang.foreign.MemorySegment;
 import static java.lang.foreign.ValueLayout.JAVA_SHORT;
 import static java.util.Objects.requireNonNull;
 
-public class ShortOperations implements NativeOperations<Short> {
+public final class ShortOperations extends NativeOperations<Short> {
     public Short read(@Nullable MemorySegment address) {
         return address == null ? 0 : Interop.getShort(address);
     }

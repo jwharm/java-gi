@@ -28,7 +28,7 @@ import java.lang.foreign.MemorySegment;
 import static java.lang.foreign.ValueLayout.JAVA_BYTE;
 import static java.util.Objects.requireNonNull;
 
-public class ByteOperations implements NativeOperations<Byte> {
+public final class ByteOperations extends NativeOperations<Byte> {
     public Byte read(@Nullable MemorySegment address) {
         return address == null ? 0 : Interop.getByte(address);
     }

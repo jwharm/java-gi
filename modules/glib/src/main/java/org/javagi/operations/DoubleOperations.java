@@ -28,7 +28,7 @@ import java.lang.foreign.MemorySegment;
 import static java.lang.foreign.ValueLayout.JAVA_DOUBLE;
 import static java.util.Objects.requireNonNull;
 
-public class DoubleOperations implements NativeOperations<Double> {
+public final class DoubleOperations extends NativeOperations<Double> {
     public Double read(@Nullable MemorySegment address) {
         return address == null ? 0 : Interop.getDouble(address);
     }

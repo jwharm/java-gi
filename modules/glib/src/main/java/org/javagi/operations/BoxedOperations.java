@@ -31,7 +31,7 @@ import java.util.function.Function;
 import static java.lang.foreign.MemorySegment.NULL;
 import static java.util.Objects.requireNonNull;
 
-public class BoxedOperations<B extends Proxy> implements NativeOperations<B> {
+public final class BoxedOperations<B extends Proxy> extends NativeOperations<B> {
     private final Type type;
 
     public BoxedOperations(Class<?> cls) {
@@ -56,5 +56,15 @@ public class BoxedOperations<B extends Proxy> implements NativeOperations<B> {
 
     public void free(@Nullable MemorySegment address) {
         BoxedUtil.free(type, read(address), null);
+    }
+
+    @Override
+    public int hashCode() {
+        return 31 * super.hashCode() + type.hashCode();
+    }
+
+    @Override
+    public boolean equals(@Nullable Object o) {
+        return super.equals(o) && o instanceof BoxedOperations<?> bo && type.equals(bo.type);
     }
 }

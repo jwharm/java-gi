@@ -25,7 +25,7 @@ import org.jspecify.annotations.Nullable;
 
 import java.lang.foreign.MemorySegment;
 
-public class StringOperations implements NativeOperations<String> {
+public final class StringOperations extends NativeOperations<String> {
     public @Nullable String read(@Nullable MemorySegment address) {
         return address == null ? null : Interop.getString(address);
     }

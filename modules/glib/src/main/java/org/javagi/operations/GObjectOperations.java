@@ -27,7 +27,7 @@ import java.lang.foreign.MemorySegment;
 
 import static java.lang.foreign.MemorySegment.NULL;
 
-public class GObjectOperations<B extends GObject> implements NativeOperations<B> {
+public final class GObjectOperations<B extends GObject> extends NativeOperations<B> {
     @SuppressWarnings("unchecked")
     public @Nullable B read(@Nullable MemorySegment address) {
         return address == null ? null : (B) InstanceCache.get(address, GObject::new);

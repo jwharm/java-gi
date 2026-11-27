@@ -32,7 +32,7 @@ import java.util.function.Function;
 import static java.lang.foreign.ValueLayout.JAVA_INT;
 import static java.util.Objects.requireNonNull;
 
-public class EnumOperations<B extends Enum<B>> implements NativeOperations<B> {
+public final class EnumOperations<B extends Enum<B>> extends NativeOperations<B> {
     private final Function<Integer, B> constructor;
 
     @SuppressWarnings("unchecked")
@@ -58,5 +58,15 @@ public class EnumOperations<B extends Enum<B>> implements NativeOperations<B> {
 
     public void free(@Nullable MemorySegment address) {
         GLib.free(address);
+    }
+
+    @Override
+    public int hashCode() {
+        return 31 * super.hashCode() + constructor.hashCode();
+    }
+
+    @Override
+    public boolean equals(@Nullable Object o) {
+        return super.equals(o) && o instanceof EnumOperations<?> eo && constructor.equals(eo.constructor);
     }
 }

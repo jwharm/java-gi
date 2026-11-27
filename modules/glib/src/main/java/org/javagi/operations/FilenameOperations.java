@@ -28,7 +28,7 @@ import java.lang.foreign.MemorySegment;
 
 import static java.lang.foreign.MemorySegment.NULL;
 
-public class FilenameOperations implements NativeOperations<Filename> {
+public final class FilenameOperations extends NativeOperations<Filename> {
     public @Nullable Filename read(@Nullable MemorySegment address) {
         if (address == null)
             return null;

@@ -28,7 +28,7 @@ import java.lang.foreign.MemorySegment;
 import static java.lang.foreign.ValueLayout.JAVA_INT;
 import static java.util.Objects.requireNonNull;
 
-public class BooleanOperations implements NativeOperations<Boolean> {
+public final class BooleanOperations extends NativeOperations<Boolean> {
     public Boolean read(@Nullable MemorySegment address) {
         return address != null && Interop.getBoolean(address);
     }

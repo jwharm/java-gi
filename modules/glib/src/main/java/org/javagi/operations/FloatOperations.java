@@ -28,7 +28,7 @@ import java.lang.foreign.MemorySegment;
 import static java.lang.foreign.ValueLayout.JAVA_FLOAT;
 import static java.util.Objects.requireNonNull;
 
-public class FloatOperations implements NativeOperations<Float> {
+public final class FloatOperations extends NativeOperations<Float> {
     public Float read(@Nullable MemorySegment address) {
         return address == null ? 0 : Interop.getFloat(address);
     }

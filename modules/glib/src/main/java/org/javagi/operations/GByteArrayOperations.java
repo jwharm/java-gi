@@ -26,7 +26,7 @@ import org.jspecify.annotations.Nullable;
 
 import java.lang.foreign.MemorySegment;
 
-public class GByteArrayOperations implements NativeOperations<byte[]> {
+public final class GByteArrayOperations extends NativeOperations<byte[]> {
     public byte @Nullable [] read(@Nullable MemorySegment address) {
         if (address == null)
             return null;
