@@ -20,27 +20,26 @@
 package org.javagi.base;
 
 /**
- * Types of ownership transfer used by GObject-Introspection for many elements,
- * for example, a returned value.
+ * Types of ownership that Java-GI can have over a container and its elements.
  */
 public enum TransferOwnership {
     /**
-     * The recipient does not own the value
+     * We do not own the container nor the elements
      */
     NONE,
 
     /**
-     * The recipient owns the container but not the values
+     * We own the container but not the elements
      */
     CONTAINER,
 
     /**
-     * The recipient owns the values but not the container
+     * We own the elements but not the container
      */
-    VALUES,
+    ELEMENTS,
 
     /**
-     * The recipient owns the entire value
+     * We own the container and the elements
      */
     FULL
 }
