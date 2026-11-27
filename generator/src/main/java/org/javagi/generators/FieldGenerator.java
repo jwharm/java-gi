@@ -100,7 +100,11 @@ public class FieldGenerator extends TypedValueGenerator {
 
         // Override the type of long values
         boolean isLong = type != null && type.isLong();
-        TypeName typeName = isLong ? TypeName.INT : getAnnotatedType(true);
+        // Don't mark raw pointers as nullable in the return value
+        boolean isRawPointer = type != null && type.isMemorySegment();
+        TypeName typeName = isLong ? TypeName.INT
+                : isRawPointer ? getType()
+                : getAnnotatedType(true);
 
         var spec = MethodSpec.methodBuilder(methodName(READ_PREFIX))
                 .addModifiers(Modifier.PUBLIC)

@@ -90,18 +90,17 @@ class TypedValueGenerator {
             if (rv.anyType().isVoid())
                 return false;
 
+            // A null pointer is returned as MemorySegment.NULL.
+            if (rv.anyType() instanceof Type t && t.isMemorySegment())
+                return false;
+
             if (rv.nullable())
                 return true;
         }
 
-        // Fields can always contain null values
-        if (v instanceof Field) {
-            if (type == null)
-                return true;
-
-            // Raw MemorySegments and primitive values are not treated as nullable
-            return !(type.isMemorySegment() || hasPrimitiveCarrierType());
-        }
+        // Non-primitive fields can always contain null values
+        if (v instanceof Field && !hasPrimitiveCarrierType())
+            return true;
 
         // It is nullable when it is not a primitive type
         return ! (type != null && !type.isPointer() && hasPrimitiveCarrierType());
@@ -130,6 +129,10 @@ class TypedValueGenerator {
             if (rv.anyType().isVoid())
                 return false;
 
+            // A null pointer is returned as MemorySegment.NULL.
+            if (rv.anyType() instanceof Type t && t.isMemorySegment())
+                return false;
+
             if (rv.nullable())
                 return true;
 
@@ -141,14 +144,9 @@ class TypedValueGenerator {
                 return false;
         }
 
-        // Fields can always contain null values
-        if (v instanceof Field) {
-            if (type == null)
-                return true;
-
-            // Raw MemorySegments and primitive values are not annotated as nullable
-            return !(type.isMemorySegment() || hasPrimitiveCarrierType());
-        }
+        // Non-primitive fields can always contain null values
+        if (v instanceof Field && !hasPrimitiveCarrierType())
+            return true;
 
         // All pointer types are non-null by default, including `gpointer`,
         // which, when null, will be presented as MemorySegment.NULL.
