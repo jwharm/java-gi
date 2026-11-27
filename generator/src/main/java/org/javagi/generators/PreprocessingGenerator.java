@@ -355,24 +355,26 @@ public class PreprocessingGenerator extends TypedValueGenerator {
                    .endControlFlow();
         }
 
-//        // Transfer ownership of GList/GSList
-//        else if (target != null && target.checkIsGList()
-//                && !type.isActuallyAnArray()
-//                && p.transferOwnership() != TransferOwnership.NONE) {
-//            // When full ownership is transferred to native code, our own code has no ownership anymore.
-//            // When native code becomes owner of the container, we keep ownership of the values.
-//            String owned = p.transferOwnership() == TransferOwnership.FULL ? "NONE" : "VALUES";
-//
-//            if (p.isOutParameter()) {
-//                builder.beginControlFlow("if ($1L != null && $1L.get() != null)", getName())
-//                       .addStatement("$L.get().setOwnership($T.$L)", getName(), ClassNames.TRANSFER_OWNERSHIP, owned)
-//                       .endControlFlow();
-//            } else {
-//                builder.beginControlFlow("if ($1L != null)", getName())
-//                       .addStatement("$L.setOwnership($T.$L)", getName(), ClassNames.TRANSFER_OWNERSHIP, owned)
-//                       .endControlFlow();
-//            }
-//        }
+        // When passing a container type to a native function, change the ownership of the container and its elements:
+        // * When full ownership is transferred to native code, our own code has no ownership anymore.
+        // * When native code becomes owner of the container, we keep ownership of the elements.
+        // * No ownership transfer: we keep full ownership.
+        if (type != null && type.generic() > 0 && target instanceof Record
+                && !p.isOutParameter()) {
+            String ownership = switch(p.transferOwnership()) {
+                case FULL -> "NONE";
+                case CONTAINER -> "ELEMENTS";
+                case NONE -> "FULL";
+            };
+
+            builder.beginControlFlow("if ($1L != null)", getName())
+                   .addStatement("$L.getNativeOperationsT().setOwnership($T.$L)",
+                           getName(), ClassNames.TRANSFER_OWNERSHIP, ownership);
+            if (type.generic() == 2)
+                builder.addStatement("$L.getNativeOperationsU().setOwnership($T.$L)",
+                        getName(), ClassNames.TRANSFER_OWNERSHIP, ownership);
+            builder.endControlFlow();
+        }
 
         // Transfer ownership of structs/unions: Disable the cleaner
         else if (target != null
@@ -559,34 +561,41 @@ public class PreprocessingGenerator extends TypedValueGenerator {
             return;
 
         // Set the generic type operations for a returned generic instance
-        if (v.anyType() instanceof Type t && t.generic() > 0 && t.lookup() instanceof Record) {
+        if (type != null && type.generic() > 0 && target instanceof Record) {
+            int generic = 1;
             var setGenericType = CodeBlock.builder();
-            if (t.genericActual() instanceof RegisteredType rt)
+            if (type.genericActual() instanceof RegisteredType rt)
                 setGenericType.add("setGenericType($T.class)", rt.typeName());
-            else if (t.typeVariable() instanceof String tv)
+            else if (type.typeVariable() instanceof String tv)
                 setGenericType.add("setNativeOperations(_operations$L)", tv);
-            else if (t.anyTypes().size() == 1)
+            else if (type.anyTypes().size() == 1)
                 setGenericType.add("setNativeOperations($L)",
-                        NativeOperations.getNativeOperationsConstructor(t.anyTypes().getFirst()));
-            else if (t.anyTypes().size() == 2)
+                        NativeOperations.getNativeOperationsConstructor(type.anyTypes().getFirst()));
+            else if (type.anyTypes().size() == 2) {
                 setGenericType.add("setNativeOperations($L, $L)",
-                        NativeOperations.getNativeOperationsConstructor(t.anyTypes().getFirst()),
-                        NativeOperations.getNativeOperationsConstructor(t.anyTypes().getLast()));
-            else if (genericType && t.lookup().generic() > 0) {
-                if (t.lookup().generic() == 1)
+                        NativeOperations.getNativeOperationsConstructor(type.anyTypes().getFirst()),
+                        NativeOperations.getNativeOperationsConstructor(type.anyTypes().getLast()));
+                generic = 2;
+            }
+            else if (genericType && target.generic() > 0) {
+                if (target.generic() == 1)
                     setGenericType.add("setNativeOperations(_operationsT)");
-                else
+                else {
                     setGenericType.add("setNativeOperations(_operationsT, _operationsU)");
+                    generic = 2;
+                }
             }
 
             // Generate "_fooGeneric" variable that will be used as argument to the Java callback method
-            builder.addStatement("$T _$LGeneric", getType(), getName())
-                   .beginControlFlow("if ($1L == null || $2T.NULL.equals($1L))", getName(), MemorySegment.class)
-                       .addStatement("_$LGeneric = null", getName())
-                   .nextControlFlow("else")
-                       .addStatement("_$LGeneric = $L", getName(), marshalNativeToJava(t, CodeBlock.of(getName())))
-                       .addStatement("_$LGeneric.$L", getName(), setGenericType.build())
-                   .endControlFlow();
+            builder.addStatement("$T _$LGeneric = $L", getType(), getName(), marshalNativeToJava(type, CodeBlock.of(getName())))
+                   .beginControlFlow("if (_$LGeneric != null)", getName())
+                   .addStatement("_$LGeneric.$L", getName(), setGenericType.build())
+                   .addStatement("_$LGeneric.getNativeOperationsT().setOwnership($T.$L)",
+                           getName(), ClassNames.TRANSFER_OWNERSHIP, p.transferOwnership().toString());
+            if (generic == 2)
+                builder.addStatement("_$LGeneric.getNativeOperationsU().setOwnership($T.$L)",
+                        getName(), ClassNames.TRANSFER_OWNERSHIP, p.transferOwnership().toString());
+            builder.endControlFlow();
         }
     }
 }

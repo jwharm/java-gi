@@ -62,7 +62,7 @@ public class PostprocessingGenerator extends TypedValueGenerator {
     public void generateUpcall(MethodSpec.Builder builder, boolean longAsInt) {
         writePrimitiveAliasPointer(builder);
         writeOutParameter(builder, longAsInt);
-        refGObjectUpcall(builder);
+        changeOwnershipUpcall(builder);
         freeGBytesUpcall(builder);
         freeGStringUpcall(builder);
     }
@@ -354,6 +354,7 @@ public class PostprocessingGenerator extends TypedValueGenerator {
 
         // Set the generic type operations for a returned generic instance
         if (v.anyType() instanceof Type t && t.generic() > 0 && t.lookup() instanceof Record) {
+            int generic = 1;
             CodeBlock.Builder setGenericType = CodeBlock.builder().add("$L.", identifier);
             if (t.genericActual() instanceof RegisteredType rt)
                 setGenericType.add("setGenericType($T.class)", rt.typeName());
@@ -362,15 +363,19 @@ public class PostprocessingGenerator extends TypedValueGenerator {
             else if (t.anyTypes().size() == 1)
                 setGenericType.add("setNativeOperations($L)",
                         NativeOperations.getNativeOperationsConstructor(t.anyTypes().getFirst()));
-            else if (t.anyTypes().size() == 2)
+            else if (t.anyTypes().size() == 2) {
                 setGenericType.add("setNativeOperations($L, $L)",
                         NativeOperations.getNativeOperationsConstructor(t.anyTypes().getFirst()),
                         NativeOperations.getNativeOperationsConstructor(t.anyTypes().getLast()));
+                generic = 2;
+            }
             else if (genericType && t.lookup().generic() > 0) {
                 if (t.lookup().generic() == 1)
                     setGenericType.add("setNativeOperations(_operationsT)");
-                else
+                else {
                     setGenericType.add("setNativeOperations(_operationsT, _operationsU)");
+                    generic = 2;
+                }
             } else {
                 return;
             }
@@ -380,7 +385,12 @@ public class PostprocessingGenerator extends TypedValueGenerator {
             else
                 builder.beginControlFlow("if ($L != null)", identifier);
             builder.addStatement("$L", setGenericType.build())
-                   .endControlFlow();
+                   .addStatement("$L.getNativeOperationsT().setOwnership($T.$L)",
+                           identifier, ClassNames.TRANSFER_OWNERSHIP, v.transferOwnership().toString());
+            if (generic == 2)
+                builder.addStatement("$L.getNativeOperationsU().setOwnership($T.$L)",
+                        identifier, ClassNames.TRANSFER_OWNERSHIP, v.transferOwnership().toString());
+            builder.endControlFlow();
         }
     }
 
@@ -424,7 +434,7 @@ public class PostprocessingGenerator extends TypedValueGenerator {
     }
 
     // Ref GObject when ownership is transferred to a callback out-parameter
-    private void refGObjectUpcall(MethodSpec.Builder builder) {
+    private void changeOwnershipUpcall(MethodSpec.Builder builder) {
         if (v instanceof Parameter p
                 && target != null
                 && target.checkIsGObject()
@@ -434,6 +444,33 @@ public class PostprocessingGenerator extends TypedValueGenerator {
             builder.beginControlFlow("if ($L.get() instanceof $T _gobjectUpcall)", paramName, ClassNames.G_OBJECT)
                    .addStatement("_gobjectUpcall.ref()")
                    .endControlFlow();
+        }
+
+        // When an upcall returns a value to native code, change the ownership of container types and their elements:
+        // - When full ownership is transferred to native code, our own code has no ownership anymore.
+        // - When native code becomes owner of the container, we keep ownership of the elements.
+        // - No ownership transfer: we keep full ownership.
+        boolean isReturnValue = v instanceof ReturnValue;
+        boolean isOutParameter = v instanceof Parameter p && p.isOutParameter();
+        boolean isCollectionType = type != null && type.generic() > 0 && target instanceof Record;
+
+        if (isCollectionType && (isReturnValue || isOutParameter)) {
+            String ownership = switch(v.transferOwnership()) {
+                case FULL -> "NONE";
+                case CONTAINER -> "ELEMENTS";
+                case NONE -> "FULL";
+            };
+
+            CodeBlock identifier = isReturnValue ? CodeBlock.of("_returnValue")
+                    : CodeBlock.of("_$LOut.get()", getName());
+
+            builder.beginControlFlow("if ($1L != null)", identifier)
+                    .addStatement("$L.getNativeOperationsT().setOwnership($T.$L)",
+                            identifier, ClassNames.TRANSFER_OWNERSHIP, ownership);
+            if (type.generic() == 2)
+                builder.addStatement("$L.getNativeOperationsU().setOwnership($T.$L)",
+                        identifier, ClassNames.TRANSFER_OWNERSHIP, ownership);
+            builder.endControlFlow();
         }
     }
 
