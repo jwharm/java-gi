@@ -27,6 +27,8 @@ import java.lang.foreign.MemorySegment;
 
 import static java.lang.foreign.ValueLayout.JAVA_CHAR;
 import static java.util.Objects.requireNonNull;
+import static org.javagi.base.TransferOwnership.ELEMENTS;
+import static org.javagi.base.TransferOwnership.FULL;
 
 public final class CharacterOperations extends NativeOperations<Character> {
     public Character read(@Nullable MemorySegment address) {
@@ -41,6 +43,7 @@ public final class CharacterOperations extends NativeOperations<Character> {
     }
 
     public void free(@Nullable MemorySegment address) {
-        GLib.free(address);
+        if (ownership == FULL || ownership == ELEMENTS)
+            GLib.free(address);
     }
 }

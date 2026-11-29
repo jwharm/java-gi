@@ -26,6 +26,9 @@ import org.jspecify.annotations.Nullable;
 
 import java.lang.foreign.MemorySegment;
 
+import static org.javagi.base.TransferOwnership.ELEMENTS;
+import static org.javagi.base.TransferOwnership.FULL;
+
 public final class GByteArrayOperations extends NativeOperations<byte[]> {
     public byte @Nullable [] read(@Nullable MemorySegment address) {
         if (address == null)
@@ -39,7 +42,7 @@ public final class GByteArrayOperations extends NativeOperations<byte[]> {
     }
 
     public void free(@Nullable MemorySegment address) {
-        if (address != null)
+        if ((ownership == FULL || ownership == ELEMENTS) && address != null)
             new ByteArray(address).unref();
     }
 }

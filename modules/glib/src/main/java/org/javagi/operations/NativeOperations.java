@@ -34,17 +34,30 @@ import java.lang.foreign.MemorySegment;
 import java.lang.reflect.ParameterizedType;
 import java.util.Set;
 
-/// This class defines operations to perform on a datatype that Java-GI can
-/// marshal between Java and native code:
+/// This class defines operations to perform on a generic datatype (usually the
+/// elements in a collection) that Java-GI can marshal between Java and native
+/// code.
 ///
+/// ### Available operations
+/// The following operations are available:
 /// - [read] a Java object from native memory
 /// - [write] a Java object to native memory (increasing the reference count)
 /// - [copy] the native memory (or increase reference count) for a Java object
 /// - [free] the native memory (or decrease reference count) for a Java object
 ///
-/// @param <A> The Java class of the datatype
+/// ### Ownership
+/// A NativeOperations object manages the ownership state of the instance,
+/// which (in case of collections) can be the container, elements, both (i.e.
+/// full ownership) or none. Full ownership is the default. As a result, a
+/// generic collection that is constructed by Java code will free the elements
+/// after removal. When the instance is passed from and to native code, the
+/// ownership is updated according to the GObject-Introspection annotations.
+///
+/// The ownership status can be overridden with [setOwnership].
+///
+/// @param <A> The Java type of the elements
 public abstract class NativeOperations<A> {
-    private TransferOwnership ownership = TransferOwnership.NONE;
+    protected TransferOwnership ownership = TransferOwnership.FULL;
 
     public void setOwnership(TransferOwnership ownership) {
         this.ownership = ownership;

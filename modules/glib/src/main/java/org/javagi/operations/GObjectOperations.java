@@ -26,6 +26,8 @@ import org.jspecify.annotations.Nullable;
 import java.lang.foreign.MemorySegment;
 
 import static java.lang.foreign.MemorySegment.NULL;
+import static org.javagi.base.TransferOwnership.ELEMENTS;
+import static org.javagi.base.TransferOwnership.FULL;
 
 public final class GObjectOperations<B extends GObject> extends NativeOperations<B> {
     @SuppressWarnings("unchecked")
@@ -42,7 +44,7 @@ public final class GObjectOperations<B extends GObject> extends NativeOperations
     }
 
     public void free(@Nullable MemorySegment address) {
-        if (read(address) instanceof B object)
+        if ((ownership == FULL || ownership == ELEMENTS) && read(address) instanceof B object)
             object.unref();
     }
 }

@@ -30,6 +30,8 @@ import java.util.function.Function;
 
 import static java.lang.foreign.MemorySegment.NULL;
 import static java.util.Objects.requireNonNull;
+import static org.javagi.base.TransferOwnership.ELEMENTS;
+import static org.javagi.base.TransferOwnership.FULL;
 
 public final class BoxedOperations<B extends Proxy> extends NativeOperations<B> {
     private final Type type;
@@ -55,7 +57,8 @@ public final class BoxedOperations<B extends Proxy> extends NativeOperations<B> 
     }
 
     public void free(@Nullable MemorySegment address) {
-        BoxedUtil.free(type, read(address), null);
+        if (ownership == FULL || ownership == ELEMENTS)
+            BoxedUtil.free(type, read(address), null);
     }
 
     @Override

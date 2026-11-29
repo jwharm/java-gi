@@ -31,6 +31,8 @@ import java.util.function.Function;
 
 import static java.lang.foreign.ValueLayout.JAVA_INT;
 import static java.util.Objects.requireNonNull;
+import static org.javagi.base.TransferOwnership.ELEMENTS;
+import static org.javagi.base.TransferOwnership.FULL;
 
 public final class EnumOperations<B extends Enum<B>> extends NativeOperations<B> {
     private final Function<Integer, B> constructor;
@@ -57,7 +59,8 @@ public final class EnumOperations<B extends Enum<B>> extends NativeOperations<B>
     }
 
     public void free(@Nullable MemorySegment address) {
-        GLib.free(address);
+        if (ownership == FULL || ownership == ELEMENTS)
+            GLib.free(address);
     }
 
     @Override
