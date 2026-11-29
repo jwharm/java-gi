@@ -109,12 +109,6 @@ public class InstanceCache {
                     FunctionDescriptor.ofVoid(ValueLayout.ADDRESS, ValueLayout.ADDRESS, ValueLayout.ADDRESS),
                     false);
 
-    private static final MethodHandle g_object_unref =
-            Interop.downcallHandle(
-                    "g_object_unref",
-                    FunctionDescriptor.ofVoid(ValueLayout.ADDRESS),
-                    false);
-
     private static final MethodHandle g_main_context_invoke =
             Interop.downcallHandle(
                     "g_main_context_invoke", FunctionDescriptor.ofVoid(
@@ -325,7 +319,7 @@ public class InstanceCache {
 
         // Setup a toggle ref
         addToggleRef(object);
-        unref(object);
+        object.unref();
 
         // Register a cleaner that will remove the toggle reference
         CLEANER.register(object, new ToggleRefFinalizer(address));
@@ -410,15 +404,6 @@ public class InstanceCache {
         }
     }
 
-    // Calls g_object_unref
-    private static void unref(Proxy object) {
-        try {
-            g_object_unref.invokeExact(object.handle());
-        } catch (Throwable _err) {
-            throw new AssertionError("Unexpected exception occurred: ", _err);
-        }
-    }
-
     /**
      * Call {@code g_object_ref} if the reference is not cached.
      * <p>
@@ -456,7 +441,7 @@ public class InstanceCache {
      */
     public static void unrefUnownedUserDefinedInstance(GObject object) {
         if (unownedUserDefinedInstances.remove(object.handle()))
-            unref(object);
+            object.unref();
     }
 
     // Callback function, triggered by the toggle-notify signal

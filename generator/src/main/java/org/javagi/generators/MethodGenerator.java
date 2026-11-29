@@ -203,10 +203,12 @@ public class MethodGenerator {
         if (func.parameters() != null
                 && func.parameters().instanceParameter() != null
                 && func.parameters().instanceParameter().transferOwnership() == TransferOwnership.FULL) {
-            if (func.parameters().instanceParameter().type().lookup().checkIsGObject())
-                builder.addStatement("ref()");
-            else
+            if (func.parameters().instanceParameter().type().lookup().checkIsGObject()) {
+                if (!"unref".equals(func.name())) // Don't undo explicit calls to unref()
+                    builder.addStatement("ref()");
+            } else {
                 builder.addStatement("$T.yieldOwnership(this)", ClassNames.MEMORY_CLEANER);
+            }
         }
 
         // Preprocessing
