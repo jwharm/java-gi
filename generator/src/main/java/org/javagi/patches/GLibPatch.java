@@ -26,6 +26,7 @@ import org.javagi.javapoet.ClassName;
 import org.javagi.util.Patch;
 
 import java.lang.foreign.MemorySegment;
+import java.util.Deque;
 import java.util.List;
 import java.util.Map;
 
@@ -215,28 +216,48 @@ public class GLibPatch implements Patch {
             """, ClassNames.TYPE_REFERENCE, ClassNames.NATIVE_OPERATIONS, MemorySegment.class,
                 ClassNames.EXCEPTION_HANDLER, ClassNames.MEMORY_CLEANER, nullable(java.lang.reflect.Type.class));
 
-        // Inject "asJavaList()" method in collection classes
+        // Inject "asJavaList()" method in list/array classes
         String asJavaList = """
             ///
-            /// Wrap this G$1T in a Java List.
+            /// Wrap this $1L in a Java $2T.
             ///
-            /// @return a Java List that operates on the data in this G$1T
+            /// @return a Java $2T that operates on the data in this $1L
             ///
             public $2T<T> asJavaList() {
-                return new $1T<T>(this);
+                return new $3T<T>(this);
             }
             """;
 
-        inject(sequence, asJavaList, ClassName.get("org.javagi.glib", "SequenceJavaList"), List.class);
+        inject(sequence, asJavaList, sequence.cType(), List.class, ClassName.get("org.javagi.glib", "SequenceJavaList"));
 
         var ptrArray = (Record) ns.select("PtrArray#record").getFirst();
-        inject(ptrArray, asJavaList, ClassName.get("org.javagi.glib", "PtrArrayJavaList"), List.class);
+        inject(ptrArray, asJavaList, ptrArray.cType(), List.class, ClassName.get("org.javagi.glib", "PtrArrayJavaList"));
 
         var slist = (Record) ns.select("SList#record").getFirst();
-        inject(slist, asJavaList, ClassName.get("org.javagi.glib", "SListJavaList"), List.class);
+        inject(slist, asJavaList, slist.cType(), List.class, ClassName.get("org.javagi.glib", "SListJavaList"));
 
         var list = (Record) ns.select("List#record").getFirst();
-        inject(list, asJavaList, ClassName.get("org.javagi.glib", "ListJavaList"), List.class);
+        inject(list, asJavaList, list.cType(), List.class, ClassName.get("org.javagi.glib", "ListJavaList"));
+
+        var queue = (Record) ns.select("Queue#record").getFirst();
+        inject(queue, asJavaList, queue.cType(), Deque.class, ClassName.get("org.javagi.glib", "QueueJavaDeque"));
+
+        // Inject "asJavaMap()" method in collection classes
+        String asJavaMap = """
+            ///
+            /// Wrap this $1L in a Java Map.
+            ///
+            /// @return a Java Map that operates on the data in this $1L
+            ///
+            public $2T<T, U> asJavaMap() {
+                return new $3T<T, U>(this);
+            }
+            """;
+
+        inject(hashTable, asJavaMap,hashTable.cType(), Map.class, ClassName.get("org.javagi.glib", "HashTableJavaMap"));
+
+        var tree = (Record) ns.select("Tree#record").getFirst();
+        inject(tree, asJavaMap, tree.cType(), Map.class, ClassName.get("org.javagi.glib", "TreeJavaMap"));
     }
 
     private static void addTypeVariablesTU(Node type) {
