@@ -23,10 +23,7 @@ import org.gnome.glib.List;
 import org.gnome.glib.Queue;
 import org.jspecify.annotations.Nullable;
 
-import java.util.AbstractQueue;
-import java.util.Deque;
-import java.util.Iterator;
-import java.util.Objects;
+import java.util.*;
 
 /**
  * Use a GQueue as a Java Deque.
@@ -36,6 +33,36 @@ public class QueueJavaDeque<T> extends AbstractQueue<T> implements Deque<T> {
 
     public QueueJavaDeque(Queue<T> gqueue) {
         this.gqueue = gqueue;
+    }
+
+    /**
+     * Create a new empty QueueJavaDeque.
+     *
+     * @param type the type of the elements, for example `String.class`
+     */
+    public QueueJavaDeque(java.lang.reflect.Type type) {
+        this.gqueue = new Queue<>(type);
+    }
+
+    /**
+     * Create a new QueueJavaDeque and copy the elements from {@code other}
+     * into it.
+     *
+     * @param type the type of the elements, for example `String.class`
+     * @param other a Collection to copy into the new GQueue
+     */
+    public QueueJavaDeque(java.lang.reflect.Type type, Collection<T> other) {
+        this.gqueue = new Queue<>(type);
+        addAll(other);
+    }
+
+    /**
+     * Return the wrapped GQueue.
+     *
+     * @return the GQueue
+     */
+    public Queue<T> asQueue() {
+        return gqueue;
     }
 
     @Override
@@ -83,63 +110,56 @@ public class QueueJavaDeque<T> extends AbstractQueue<T> implements Deque<T> {
     @Override public @Nullable T pollLast()            { return removeLast();      }
 
     @Override public void    push(@Nullable T t)       { addFirst(t);              }
-    @Override public boolean offer(@Nullable T t)      { addFirst(t); return true; }
+    @Override public boolean offer(@Nullable T t)      { addLast(t);  return true; }
     @Override public boolean offerFirst(@Nullable T t) { addFirst(t); return true; }
     @Override public boolean offerLast(@Nullable T t)  { addLast(t);  return true; }
 
     @Override
-    @SuppressWarnings("unchecked")
     public boolean removeFirstOccurrence(@Nullable Object o) {
-        try {
-            return gqueue.remove((T) o);
-        } catch (ClassCastException _) {
-            return false;
-        }
-    }
-
-    /*
-     * GQueue doesn't have a `remove()` function that starts searching from the
-     * tail, so we walk through the GSList backwards and use `remove_link()`.
-     */
-    @Override
-    public boolean removeLastOccurrence(@Nullable Object o) {
-        List<T> curr = gqueue.peekTailLink();
-        while (curr != null) {
-            if (Objects.equals(o, curr.readData())) {
-                List<T> prev = curr.readPrev();
-                if (prev != null)
-                    prev.removeLink(curr);
-                else
-                    gqueue.popHead();
+        var iter = iterator();
+        while (iter.hasNext()) {
+            if (Objects.equals(iter.next(), o)) {
+                iter.remove();
                 return true;
             }
-            curr = curr.readPrev();
+        }
+        return false;
+    }
+
+    @Override
+    public boolean removeLastOccurrence(@Nullable Object o) {
+        var iter = descendingIterator();
+        while (iter.hasNext()) {
+            if (Objects.equals(iter.next(), o)) {
+                iter.remove();
+                return true;
+            }
         }
         return false;
     }
 
     @Override
     public Iterator<T> iterator() {
-        return new GQueueIterator();
+        return new GQueueIterator(true);
     }
 
     @Override
     public Iterator<T> descendingIterator() {
-        return new GQueueDescendingIterator();
+        return new GQueueIterator(false);
     }
 
     private class GQueueIterator implements Iterator<T> {
         /*
-         * The iterator tracks the previous, current and next list nodes:
-         *
-         * {earlier elements <-> } prev <-> curr <-> next <-> {later elements}
-         *
-         * `curr` is the element that was last returned to the user.
+         * `last` is the element that was last returned to the user.
          * `next` initially points to the list head.
          */
-        @Nullable List<T> prev = null;
-        @Nullable List<T> curr = null;
+        @Nullable List<T> last = null;
         @Nullable List<T> next = gqueue.peekHeadLink();
+        private final boolean ascending;
+
+        private GQueueIterator(boolean ascending) {
+            this.ascending = ascending;
+        }
 
         @Override
         public boolean hasNext() {
@@ -150,68 +170,29 @@ public class QueueJavaDeque<T> extends AbstractQueue<T> implements Deque<T> {
         public @Nullable T next() {
             if (next == null)
                 throw new IndexOutOfBoundsException();
-
-            prev = curr;
-            curr = next;
-            next = next.readNext();
-            return curr.readData();
+            last = next;
+            next = ascending ? next.readNext() : next.readPrev();
+            return last.readData();
         }
 
         @Override
         public void remove() {
-            if (curr == null)
+            if (last == null)
                 throw new IllegalStateException();
 
-            if (prev != null) {
-                prev.removeLink(curr);
-                curr = prev;
-                prev = prev.readPrev();
-            } else {
-                // Remove head
-                curr = null;
-                gqueue.popHead(); // Update Queue head
-            }
-        }
-    }
+            List<T> head = gqueue.readHead();
+            if (last.equals(head))
+                gqueue.writeHead(head.readNext());
 
-    private class GQueueDescendingIterator implements Iterator<T> {
-        /*
-         * This iterator works the same as GQueueIterator above, but iterates
-         * backwards.
-         */
-        @Nullable List<T> prev = null;
-        @Nullable List<T> curr = null;
-        @Nullable List<T> next = gqueue.peekTailLink();
+            List<T> tail = gqueue.readTail();
+            if (last.equals(tail))
+                gqueue.writeTail(tail.readPrev());
 
-        @Override
-        public boolean hasNext() {
-            return next != null;
-        }
+            int length = gqueue.readLength();
+            gqueue.writeLength(length - 1);
 
-        @Override
-        public @Nullable T next() {
-            if (next == null)
-                throw new IndexOutOfBoundsException();
-
-            prev = curr;
-            curr = next;
-            next = next.readPrev(); // go backwards
-            return curr.readData();
-        }
-
-        @Override
-        public void remove() {
-            if (curr == null)
-                throw new IllegalStateException();
-
-            if (next != null) {
-                next.removeLink(curr); // `next` is the *previous* node in the GSList
-                curr = next;
-                next = next.readPrev(); // go backwards
-            } else {
-                curr = null;
-                gqueue.popTail();
-            }
+            last.deleteLink(last);
+            last = null;
         }
     }
 }

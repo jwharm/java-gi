@@ -45,7 +45,7 @@ class SListJavaListTest {
     }
 
     @Test
-    void listIterator() {
+    void iterator() {
         var iter = list.iterator();
         assertTrue(iter.hasNext());
         assertEquals("a", iter.next());

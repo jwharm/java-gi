@@ -20,7 +20,6 @@
 package org.javagi.glib;
 
 import org.gnome.glib.PtrArray;
-import org.javagi.base.Out;
 import org.javagi.operations.NativeOperations;
 import org.jspecify.annotations.Nullable;
 
@@ -28,7 +27,6 @@ import java.lang.foreign.MemorySegment;
 import java.lang.foreign.ValueLayout;
 import java.util.AbstractList;
 import java.util.Collection;
-import java.util.Objects;
 
 /**
  * Use a GPtrArray as a Java List.
@@ -82,35 +80,6 @@ public class PtrArrayJavaList<T> extends AbstractList<T> {
     @Override
     public int size() {
         return ptrArray.readLen();
-    }
-
-    /*
-     * Due to type erasure, the cast to the unbounded generic type `T` in
-     * `contains(Object)` and `indexOf(Object)` will never fail, but in
-     * `findWithEqualFunc` the call to `NativeOperations::write` will throw a
-     * ClassCastException.
-     */
-
-    @Override
-    @SuppressWarnings("unchecked")
-    public boolean contains(@Nullable Object element) {
-        try {
-            return ptrArray.findWithEqualFunc((T) element, Objects::equals, null);
-        } catch (ClassCastException cce) {
-            return false;
-        }
-    }
-
-    @Override
-    @SuppressWarnings("unchecked")
-    public int indexOf(@Nullable Object element) {
-        try {
-            Out<Integer> index = new Out<>();
-            if (ptrArray.findWithEqualFunc((T) element, Objects::equals, index))
-                return index.get() instanceof Integer i ? i : -1;
-        } catch (ClassCastException _) {
-        }
-        return -1;
     }
 
     @Override

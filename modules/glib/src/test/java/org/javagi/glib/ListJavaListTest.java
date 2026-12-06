@@ -47,9 +47,23 @@ class ListJavaListTest {
     @Test
     void listIterator() {
         var iter = list.listIterator();
-        assertTrue(iter.hasNext());
-        assertEquals("a", iter.next());
 
+        assertEquals("a", iter.next());
+        assertEquals("b", iter.next());
+        assertEquals("c", iter.next());
+        assertEquals("d", iter.next());
+        assertEquals("e", iter.next());
+        assertTrue(iter.hasPrevious());
+        assertFalse(iter.hasNext());
+        assertEquals("e", iter.previous());
+        assertEquals("d", iter.previous());
+        assertEquals("c", iter.previous());
+        assertEquals("b", iter.previous());
+        assertEquals("a", iter.previous());
+        assertFalse(iter.hasPrevious());
+        assertTrue(iter.hasNext());
+
+        assertEquals("a", iter.next());
         assertEquals("b", iter.next());
         iter.remove();
         assertEquals(4, list.size());
@@ -60,6 +74,7 @@ class ListJavaListTest {
         assertEquals(2, iter.previousIndex());
         assertEquals(3, iter.nextIndex());
 
+        assertEquals("d", iter.previous());
         assertEquals("c", iter.previous());
         assertEquals("a", iter.previous());
         iter.remove();
@@ -82,7 +97,6 @@ class ListJavaListTest {
     void add() {
         list.add("f");
         assertEquals("f", list.getLast());
-
         list.add(2, "f");
         assertEquals("f", list.get(2));
         assertEquals("c", list.get(3));

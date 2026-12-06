@@ -166,7 +166,7 @@ public class SListJavaList<T> extends AbstractSequentialList<T> {
                  * Before: prev[A] -> curr[B] -> next[C]
                  * After:  prev[?] -> curr[A] -> next[C]
                  */
-                prev.removeLink(curr);
+                prev.deleteLink(curr);
                 curr = prev;
                 prev = null;
             } else if (curr == gslist) {

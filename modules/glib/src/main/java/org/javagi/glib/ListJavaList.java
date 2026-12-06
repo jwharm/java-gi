@@ -87,6 +87,7 @@ public class ListJavaList<T> extends AbstractSequentialList<T> {
         for (T elem : other) {
             if (node == null) {
                 add(elem);
+                node = glist;
             } else {
                 node.append(elem);
                 node = node.readNext();
@@ -106,16 +107,16 @@ public class ListJavaList<T> extends AbstractSequentialList<T> {
 
     private class GListIterator implements ListIterator<T> {
         /*
-         * The iterator tracks the previous, current and next list nodes:
+         * The iterator tracks the previous and next list nodes:
          *
-         * {earlier elements <-> } prev <-> curr <-> next <-> {later elements}
+         * {earlier elements <-> } prev <-> next <-> {later elements}
          *
-         * `curr` is the element that was last returned to the user.
+         * `last` is the element that was last returned to the user.
          * `next` initially points to the list head.
          */
         @Nullable List<T> prev = null;
-        @Nullable List<T> curr = null;
         @Nullable List<T> next = glist;
+        @Nullable List<T> last = null;
         int index = -1;
 
         @Override
@@ -127,12 +128,11 @@ public class ListJavaList<T> extends AbstractSequentialList<T> {
         public @Nullable T next() {
             if (next == null)
                 throw new IndexOutOfBoundsException();
-
             index++;
-            prev = curr;
-            curr = next;
+            prev = last = next;
             next = next.readNext();
-            return curr.readData();
+            return last.readData();
+            // `last` now points to `prev`
         }
 
         @Override
@@ -144,12 +144,11 @@ public class ListJavaList<T> extends AbstractSequentialList<T> {
         public @Nullable T previous() {
             if (prev == null)
                 throw new IndexOutOfBoundsException();
-
             index--;
-            next = curr;
-            curr = prev;
+            next = last = prev;
             prev = prev.readPrev();
-            return curr.readData();
+            return last.readData();
+            // `last` now points to `next`
         }
 
         @Override
@@ -164,74 +163,55 @@ public class ListJavaList<T> extends AbstractSequentialList<T> {
 
         @Override
         public void remove() {
-            if (curr == null)
+            if (last == null)
                 throw new IllegalStateException();
 
-            if (prev != null) {
-                /*
-                 * Remove `curr` from between `prev` and `next`.
-                 * Before: prev[A] -> curr[B] -> next[C]
-                 * After:  prev[?] -> curr[A] -> next[C]
-                 */
-                prev.removeLink(curr);
-                curr = prev;
-                prev = null;
-            } else if (curr.equals(glist)) {
-                /*
-                 * `curr` is the first element.
-                 * Before: prev[null] -> curr[A]    -> next[B]
-                 *                       ^-- head
-                 * After:  prev[null] -> curr[null] -> next[B]
-                 *                                     ^-- head
-                 */
-                curr.writeNext(null);
-                if (next != null)
-                    next.writePrev(null);
-                curr = null;
-                glist = next;
+            if (last.equals(next)) {
+                next = next.readNext();
+            } else if (last.equals(prev)) {
+                prev = prev.readPrev();
+                index--;
             } else {
                 throw new IllegalStateException();
             }
-            index--;
+
+            if (last.equals(glist))
+                glist = next;
+
+            last.deleteLink(last);
+            last = null;
         }
 
-        /*
-         * According to the docs of ListIterator, `set()` cannot be called
-         * directly after `add()` or `remove()`. In our case, it's fine.
-         */
         @Override
         public void set(T t) {
-            if (curr == null)
+            if (last == null)
                 throw new IllegalStateException();
 
-            curr.writeData(t);
+            last.writeData(t);
         }
 
         @Override
         public void add(T t) {
-            /*
-             * Inserts a new element between `curr` and `next`.
-             * Before: prev[A] -> curr[B]   -> next[C]
-             * After:  prev[B] -> curr[new] -> next[C]
-             */
-            if (curr != null) {
-                curr.insert(t, 1);
-                next = curr.readNext();
-                next();
+            if (next != null) {
+                // insert in existing list
+                next.insertBefore(next, t);
+                prev = next.readPrev();
+                if (next == glist)
+                    // list head changed
+                    glist = prev;
+            } else if (prev != null) {
+                // append to tail
+                prev.append(t);
+                if (next == glist)
+                    // list head changed
+                    glist = prev;
             } else {
-                curr = new List<>((Type) null);
-                curr.setNativeOperations(operations);
-                curr.writeData(t);
-                if (glist != null)
-                    curr.writeNext(glist);
-
-                /*
-                 * We inserted a new element before the head of the list.
-                 * The outer List has a pointer to the list head, so it must
-                 * be updated.
-                 */
-                glist = curr;
+                // create new list
+                glist = next = new List<>((Type) null);
+                glist.setNativeOperations(operations);
+                glist.writeData(t);
             }
+            last = null;
         }
     }
 }
