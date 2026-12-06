@@ -109,6 +109,7 @@ public class HashTableJavaMap<T, U> extends AbstractMap<T, U> {
 
         public GHashTableIterator() {
             iter = new HashTableIter<>();
+            iter.setNativeOperations(hashTable.getNativeOperationsT(), hashTable.getNativeOperationsU());
             iter.init(hashTable);
         }
 
