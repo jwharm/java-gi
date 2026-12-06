@@ -23,6 +23,9 @@ import org.gnome.glib.SList;
 import org.javagi.operations.NativeOperations;
 import org.jspecify.annotations.Nullable;
 
+import java.lang.foreign.MemoryLayout;
+import java.lang.foreign.MemorySegment;
+import java.lang.invoke.VarHandle;
 import java.lang.reflect.Type;
 import java.util.AbstractSequentialList;
 import java.util.Collection;
@@ -104,6 +107,11 @@ public class SListJavaList<T> extends AbstractSequentialList<T> {
         return iter;
     }
 
+    private void freeData(SList<T> node) {
+        MemorySegment data = (MemorySegment) NativeHandles.data.get(node.handle(), 0);
+        operations.free(data);
+    }
+
     private class GSListIterator implements ListIterator<T> {
         /*
          * The iterator tracks the previous, current and next list nodes:
@@ -160,6 +168,8 @@ public class SListJavaList<T> extends AbstractSequentialList<T> {
             if (curr == null)
                 throw new IllegalStateException();
 
+            freeData(curr);
+
             if (prev != null) {
                 /*
                  * Remove `curr` from between `prev` and `next`.
@@ -195,6 +205,7 @@ public class SListJavaList<T> extends AbstractSequentialList<T> {
             if (curr == null)
                 throw new IllegalStateException();
 
+            freeData(curr);
             curr.writeData(t);
         }
 
@@ -224,5 +235,10 @@ public class SListJavaList<T> extends AbstractSequentialList<T> {
                 gslist = curr;
             }
         }
+    }
+
+    private static final class NativeHandles {
+        static final VarHandle data = SList.getMemoryLayout().varHandle(
+                MemoryLayout.PathElement.groupElement("data"));
     }
 }
