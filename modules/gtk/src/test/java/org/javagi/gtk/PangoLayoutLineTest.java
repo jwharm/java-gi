@@ -22,10 +22,7 @@ package org.javagi.gtk;
 import org.gnome.glib.SList;
 import org.gnome.gtk.Gtk;
 import org.gnome.gtk.Label;
-import org.gnome.pango.Context;
-import org.gnome.pango.Layout;
-import org.gnome.pango.LayoutLine;
-import org.gnome.pango.LayoutRun;
+import org.gnome.pango.*;
 import org.junit.jupiter.api.Test;
 
 import static org.junit.jupiter.api.Assertions.*;
@@ -48,12 +45,15 @@ public class PangoLayoutLineTest {
         layout.setText(TEST_STR, TEST_LENGTH);
 
         SList<LayoutLine> lines = layout.getLinesReadonly();
-        LayoutLine line = lines.getFirst();
+        LayoutLine line = lines.readData();
         assertNotNull(line);
 
         SList<LayoutRun> runs = line.readRuns();
-        LayoutRun run = runs.getFirst();
+        assertNotNull(runs);
+        LayoutRun run = runs.readData();
         assertNotNull(run);
-        assertEquals(TEST_LENGTH, run.readItem().readNumChars());
+        Item item = run.readItem();
+        assertNotNull(item);
+        assertEquals(TEST_LENGTH, item.readNumChars());
     }
 }

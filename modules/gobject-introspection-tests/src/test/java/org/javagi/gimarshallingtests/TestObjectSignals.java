@@ -118,10 +118,11 @@ public class TestObjectSignals {
         AtomicInteger count = new AtomicInteger(0);
         obj.onSomeHashTableUtf8Int(hashtable -> {
             count.incrementAndGet();
-            assertEquals(1, hashtable.get("-1"));
-            assertEquals(0, hashtable.get("0"));
-            assertEquals(-1, hashtable.get("1"));
-            assertEquals(-2, hashtable.get("2"));
+            assertNotNull(hashtable);
+            assertEquals(1, hashtable.lookup("-1"));
+            assertEquals(0, hashtable.lookup("0"));
+            assertEquals(-1, hashtable.lookup("1"));
+            assertEquals(-2, hashtable.lookup("2"));
         });
         obj.emitHashTableUtf8Int();
         assertEquals(1, count.get());
@@ -132,10 +133,11 @@ public class TestObjectSignals {
         AtomicInteger count = new AtomicInteger(0);
         obj.onSomeHashTableUtf8IntContainer(hashtable -> {
             count.incrementAndGet();
-            assertEquals(1, hashtable.get("-1"));
-            assertEquals(0, hashtable.get("0"));
-            assertEquals(-1, hashtable.get("1"));
-            assertEquals(-2, hashtable.get("2"));
+            assertNotNull(hashtable);
+            assertEquals(1, hashtable.lookup("-1"));
+            assertEquals(0, hashtable.lookup("0"));
+            assertEquals(-1, hashtable.lookup("1"));
+            assertEquals(-2, hashtable.lookup("2"));
         });
         obj.emitHashTableUtf8IntContainer();
         assertEquals(1, count.get());
@@ -146,10 +148,11 @@ public class TestObjectSignals {
         AtomicInteger count = new AtomicInteger(0);
         obj.onSomeHashTableUtf8IntFull(hashtable -> {
             count.incrementAndGet();
-            assertEquals(1, hashtable.get("-1"));
-            assertEquals(0, hashtable.get("0"));
-            assertEquals(-1, hashtable.get("1"));
-            assertEquals(-2, hashtable.get("2"));
+            assertNotNull(hashtable);
+            assertEquals(1, hashtable.lookup("-1"));
+            assertEquals(0, hashtable.lookup("0"));
+            assertEquals(-1, hashtable.lookup("1"));
+            assertEquals(-2, hashtable.lookup("2"));
         });
         obj.emitHashTableUtf8IntFull();
         assertEquals(1, count.get());
@@ -160,6 +163,7 @@ public class TestObjectSignals {
         AtomicInteger count = new AtomicInteger(0);
         obj.onSomeBoxedStruct(struct -> {
             count.incrementAndGet();
+            assertNotNull(struct);
             assertEquals(99, struct.readLong());
             assertEquals("a string", struct.readString());
             assertArrayEquals(new String[] {"foo", "bar", "baz"}, struct.readGStrv());

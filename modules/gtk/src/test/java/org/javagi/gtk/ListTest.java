@@ -19,25 +19,25 @@
 
 package org.javagi.gtk;
 
-import org.gnome.glib.List;
 import org.gnome.gtk.Gtk;
 import org.gnome.gtk.Window;
 import org.gnome.gtk.WindowGroup;
 import org.junit.jupiter.api.Test;
 
 import java.util.ArrayList;
+import java.util.List;
 import java.util.ListIterator;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
- * Test GList wrapper class
+ * Test GList wrapper class (ListJavaList)
  */
 public class ListTest {
 
     @Test
-    public void testList() {
+    public void testListJavaList() {
         Gtk.init();
 
         // Generate a glist with 10 elements
@@ -50,7 +50,7 @@ public class ListTest {
             group.addWindow(win);
 
         // Check glist size
-        List<Window> glist = group.listWindows();
+        List<Window> glist = group.listWindows().asJavaList();
         assertEquals(10, glist.size());
 
         // Check all elements are in the glist
@@ -79,7 +79,7 @@ public class ListTest {
         assertEquals(newElem, iter.previous());
 
         // Empty list
-        List<Window> emptyList = new WindowGroup().listWindows();
+        List<Window> emptyList = new WindowGroup().listWindows().asJavaList();
         assertEquals(0, emptyList.size());
         assertTrue(emptyList.isEmpty());
     }
