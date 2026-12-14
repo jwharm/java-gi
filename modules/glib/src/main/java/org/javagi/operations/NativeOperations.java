@@ -45,42 +45,33 @@ import java.util.Set;
 /// - [copy] the native memory (or increase reference count) for a Java object
 /// - [free] the native memory (or decrease reference count) for a Java object
 ///
-/// ### Ownership
-/// A NativeOperations object manages the ownership state of the instance,
-/// which (in case of collections) can be the container, elements, both (i.e.
-/// full ownership) or none. Full ownership is the default. As a result, a
-/// generic collection that is constructed by Java code will free the elements
-/// after removal. When the instance is passed from and to native code, the
-/// ownership is updated according to the GObject-Introspection annotations.
-///
-/// The ownership status can be overridden with [setOwnership].
-///
 /// @param <A> The Java type of the elements
-public abstract class NativeOperations<A> {
-    protected TransferOwnership ownership = TransferOwnership.FULL;
-
-    public void setOwnership(TransferOwnership ownership) {
-        this.ownership = ownership;
-    }
-
+public interface NativeOperations<A> {
     /** Read a Java object from native memory */
-    public abstract @Nullable A read(@Nullable MemorySegment address);
+    @Nullable A read(@Nullable MemorySegment address);
 
     /// Write a Java object to native memory (not copying or increasing the
     /// reference count).
     /// For primitive values, strings and byte arrays, a `copy` call is
     /// identical to a `write` call.
-    public abstract MemorySegment write(@Nullable A value);
+    MemorySegment write(@Nullable A value);
 
     /// Copy the native memory (or increase reference count) for a Java object.
     /// For primitive values, strings and byte arrays, a `copy` call is
     /// identical to a `write` call.
-    public MemorySegment copy(@Nullable A value) {
+    default MemorySegment copy(@Nullable A value) {
         return write(value);
     }
 
     /// Free the native memory (or decrease reference count) for a Java object
-    public abstract void free(@Nullable MemorySegment address);
+    void free(@Nullable MemorySegment address);
+
+    default NativeOperations<A> withOwnership(TransferOwnership ownership) {
+        if (this instanceof ManagedOperations<A> mo)
+            return new ManagedOperations<>(mo.getOperations(), ownership);
+        else
+            return new ManagedOperations<>(this, ownership);
+    }
 
     /// Create a NativeOperations instance for the requested type.
     /// The [TypeReference] can be used to specify generic type parameters.
@@ -91,7 +82,7 @@ public abstract class NativeOperations<A> {
     /// @return a NativeOperations instance for the requested type
     /// @throws IllegalArgumentException when [E] is not a supported type.
     /// @throws IllegalArgumentException when [E] is not a supported type.
-    public static <E> NativeOperations<E> createFor(TypeReference<E> typeRef) {
+    static <E> NativeOperations<E> createFor(TypeReference<E> typeRef) {
         return createFor(typeRef.getType());
     }
 
@@ -104,7 +95,7 @@ public abstract class NativeOperations<A> {
     /// @return a NativeOperations instance for the requested type
     /// @throws IllegalArgumentException when [E] is not a supported type.
     @SuppressWarnings("unchecked") // Checked with cls.equals(), isAssignableFrom() etc
-    public static <E> NativeOperations<E> createFor(java.lang.reflect.@Nullable Type type) {
+    static <E> NativeOperations<E> createFor(java.lang.reflect.@Nullable Type type) {
         return switch (type) {
             case null ->
                     new NullOperations<>();
@@ -159,18 +150,5 @@ public abstract class NativeOperations<A> {
             default ->
                     throw new IllegalArgumentException("Unsupported type: " + type.getTypeName());
         };
-    }
-
-    @Override
-    public int hashCode() {
-        return 31 * getClass().hashCode() + ownership.hashCode();
-    }
-
-    @Override
-    public boolean equals(@Nullable Object o) {
-        if (this == o) return true;
-        if (o == null || !getClass().equals(o.getClass())) return false;
-        NativeOperations<?> no = (NativeOperations<?>) o;
-        return ownership.equals(no.ownership);
     }
 }

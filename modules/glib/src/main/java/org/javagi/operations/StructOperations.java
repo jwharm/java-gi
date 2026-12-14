@@ -32,10 +32,8 @@ import java.util.function.Function;
 import static java.lang.foreign.MemorySegment.NULL;
 import static java.lang.foreign.ValueLayout.ADDRESS;
 import static java.util.Objects.requireNonNull;
-import static org.javagi.base.TransferOwnership.ELEMENTS;
-import static org.javagi.base.TransferOwnership.FULL;
 
-public final class StructOperations<B extends Proxy> extends NativeOperations<B> {
+public final class StructOperations<B extends Proxy> implements NativeOperations<B> {
     private final Function<MemorySegment, B> constructor;
     private final long instanceSize;
 
@@ -88,7 +86,6 @@ public final class StructOperations<B extends Proxy> extends NativeOperations<B>
     }
 
     public void free(@Nullable MemorySegment address) {
-        if (ownership == FULL || ownership == ELEMENTS)
-            GLib.free(address);
+        GLib.free(address);
     }
 }

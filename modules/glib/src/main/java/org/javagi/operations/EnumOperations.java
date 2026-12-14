@@ -20,7 +20,6 @@
 package org.javagi.operations;
 
 import org.gnome.glib.GLib;
-import org.gnome.glib.Type;
 import org.javagi.base.Enumeration;
 import org.javagi.gobject.types.TypeCache;
 import org.javagi.interop.Interop;
@@ -31,10 +30,8 @@ import java.util.function.Function;
 
 import static java.lang.foreign.ValueLayout.JAVA_INT;
 import static java.util.Objects.requireNonNull;
-import static org.javagi.base.TransferOwnership.ELEMENTS;
-import static org.javagi.base.TransferOwnership.FULL;
 
-public final class EnumOperations<B extends Enum<B>> extends NativeOperations<B> {
+public final class EnumOperations<B extends Enum<B>> implements NativeOperations<B> {
     private final Function<Integer, B> constructor;
 
     @SuppressWarnings("unchecked")
@@ -59,17 +56,16 @@ public final class EnumOperations<B extends Enum<B>> extends NativeOperations<B>
     }
 
     public void free(@Nullable MemorySegment address) {
-        if (ownership == FULL || ownership == ELEMENTS)
-            GLib.free(address);
+        GLib.free(address);
     }
 
     @Override
     public int hashCode() {
-        return 31 * super.hashCode() + constructor.hashCode();
+        return constructor.hashCode();
     }
 
     @Override
     public boolean equals(@Nullable Object o) {
-        return super.equals(o) && o instanceof EnumOperations<?> eo && constructor.equals(eo.constructor);
+        return o instanceof EnumOperations<?> eo && constructor.equals(eo.constructor);
     }
 }

@@ -25,7 +25,7 @@ import java.lang.foreign.MemorySegment;
 
 import static java.lang.foreign.MemorySegment.NULL;
 
-public final class IntegerOperations extends NativeOperations<Integer> {
+public final class IntegerOperations implements NativeOperations<Integer> {
     public Integer read(@Nullable MemorySegment address) {
         return address == null ? 0 : (int) address.address(); // GPOINTER_TO_INT
     }

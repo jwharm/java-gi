@@ -28,7 +28,7 @@ import static java.lang.foreign.MemorySegment.NULL;
 /**
  * This class is essentially a no-op
  */
-public final class PointerOperations extends NativeOperations<MemorySegment> {
+public final class PointerOperations implements NativeOperations<MemorySegment> {
     public MemorySegment read(@Nullable MemorySegment address) {
         return address == null ? NULL : address;
     }

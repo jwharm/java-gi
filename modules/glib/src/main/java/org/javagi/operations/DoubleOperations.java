@@ -27,10 +27,8 @@ import java.lang.foreign.MemorySegment;
 
 import static java.lang.foreign.ValueLayout.JAVA_DOUBLE;
 import static java.util.Objects.requireNonNull;
-import static org.javagi.base.TransferOwnership.ELEMENTS;
-import static org.javagi.base.TransferOwnership.FULL;
 
-public final class DoubleOperations extends NativeOperations<Double> {
+public final class DoubleOperations implements NativeOperations<Double> {
     public Double read(@Nullable MemorySegment address) {
         return address == null ? 0 : Interop.getDouble(address);
     }
@@ -43,7 +41,6 @@ public final class DoubleOperations extends NativeOperations<Double> {
     }
 
     public void free(@Nullable MemorySegment address) {
-        if (ownership == FULL || ownership == ELEMENTS)
-            GLib.free(address);
+        GLib.free(address);
     }
 }

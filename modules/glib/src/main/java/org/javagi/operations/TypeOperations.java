@@ -24,7 +24,7 @@ import org.jspecify.annotations.Nullable;
 
 import java.lang.foreign.MemorySegment;
 
-public final class TypeOperations extends NativeOperations<Type> {
+public final class TypeOperations implements NativeOperations<Type> {
     public @Nullable Type read(@Nullable MemorySegment address) {
         return address == null ? null : new Type(address.address()); // GPOINTER_TO_TYPE
     }

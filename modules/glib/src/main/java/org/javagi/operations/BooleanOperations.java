@@ -27,10 +27,8 @@ import java.lang.foreign.MemorySegment;
 
 import static java.lang.foreign.ValueLayout.JAVA_INT;
 import static java.util.Objects.requireNonNull;
-import static org.javagi.base.TransferOwnership.ELEMENTS;
-import static org.javagi.base.TransferOwnership.FULL;
 
-public final class BooleanOperations extends NativeOperations<Boolean> {
+public final class BooleanOperations implements NativeOperations<Boolean> {
     public Boolean read(@Nullable MemorySegment address) {
         return address != null && Interop.getBoolean(address);
     }
@@ -43,7 +41,6 @@ public final class BooleanOperations extends NativeOperations<Boolean> {
     }
 
     public void free(@Nullable MemorySegment address) {
-        if (ownership == FULL || ownership == ELEMENTS)
-            GLib.free(address);
+        GLib.free(address);
     }
 }

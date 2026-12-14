@@ -27,10 +27,8 @@ import java.lang.foreign.MemorySegment;
 
 import static java.lang.foreign.ValueLayout.JAVA_FLOAT;
 import static java.util.Objects.requireNonNull;
-import static org.javagi.base.TransferOwnership.ELEMENTS;
-import static org.javagi.base.TransferOwnership.FULL;
 
-public final class FloatOperations extends NativeOperations<Float> {
+public final class FloatOperations implements NativeOperations<Float> {
     public Float read(@Nullable MemorySegment address) {
         return address == null ? 0 : Interop.getFloat(address);
     }
@@ -43,7 +41,6 @@ public final class FloatOperations extends NativeOperations<Float> {
     }
 
     public void free(@Nullable MemorySegment address) {
-        if (ownership == FULL || ownership == ELEMENTS)
-            GLib.free(address);
+        GLib.free(address);
     }
 }

@@ -27,10 +27,8 @@ import java.lang.foreign.MemorySegment;
 
 import static java.lang.foreign.ValueLayout.JAVA_BYTE;
 import static java.util.Objects.requireNonNull;
-import static org.javagi.base.TransferOwnership.ELEMENTS;
-import static org.javagi.base.TransferOwnership.FULL;
 
-public final class ByteOperations extends NativeOperations<Byte> {
+public final class ByteOperations implements NativeOperations<Byte> {
     public Byte read(@Nullable MemorySegment address) {
         return address == null ? 0 : Interop.getByte(address);
     }
@@ -43,7 +41,6 @@ public final class ByteOperations extends NativeOperations<Byte> {
     }
 
     public void free(@Nullable MemorySegment address) {
-        if (ownership == FULL || ownership == ELEMENTS)
             GLib.free(address);
     }
 }

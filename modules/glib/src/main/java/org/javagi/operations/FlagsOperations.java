@@ -20,7 +20,6 @@
 package org.javagi.operations;
 
 import org.gnome.glib.GLib;
-import org.gnome.glib.Type;
 import org.javagi.gobject.types.TypeCache;
 import org.javagi.interop.Interop;
 import org.jspecify.annotations.Nullable;
@@ -31,10 +30,8 @@ import java.util.function.Function;
 
 import static java.lang.foreign.ValueLayout.JAVA_INT;
 import static java.util.Objects.requireNonNull;
-import static org.javagi.base.TransferOwnership.ELEMENTS;
-import static org.javagi.base.TransferOwnership.FULL;
 
-public final class FlagsOperations<B extends Enum<B>> extends NativeOperations<Set<B>> {
+public final class FlagsOperations<B extends Enum<B>> implements NativeOperations<Set<B>> {
     private final Function<Integer, Set<B>> constructor;
 
     @SuppressWarnings("unchecked")
@@ -43,7 +40,7 @@ public final class FlagsOperations<B extends Enum<B>> extends NativeOperations<S
                 TypeCache.getEnumConstructor(TypeCache.getType(cls)));
     }
 
-    public @Nullable Set<B> read(@Nullable MemorySegment address) {
+    public Set<B> read(@Nullable MemorySegment address) {
         if (address == null)
             return constructor.apply(0);
         return constructor.apply(Interop.getInteger(address));
@@ -57,17 +54,16 @@ public final class FlagsOperations<B extends Enum<B>> extends NativeOperations<S
     }
 
     public void free(@Nullable MemorySegment address) {
-        if (ownership == FULL || ownership == ELEMENTS)
-            GLib.free(address);
+        GLib.free(address);
     }
 
     @Override
     public int hashCode() {
-        return 31 * super.hashCode() + constructor.hashCode();
+        return constructor.hashCode();
     }
 
     @Override
     public boolean equals(@Nullable Object o) {
-        return super.equals(o) && o instanceof FlagsOperations<?> fo && constructor.equals(fo.constructor);
+        return o instanceof FlagsOperations<?> fo && constructor.equals(fo.constructor);
     }
 }

@@ -27,10 +27,8 @@ import org.jspecify.annotations.Nullable;
 import java.lang.foreign.MemorySegment;
 
 import static java.lang.foreign.MemorySegment.NULL;
-import static org.javagi.base.TransferOwnership.ELEMENTS;
-import static org.javagi.base.TransferOwnership.FULL;
 
-public final class FilenameOperations extends NativeOperations<Filename> {
+public final class FilenameOperations implements NativeOperations<Filename> {
     public @Nullable Filename read(@Nullable MemorySegment address) {
         if (address == null)
             return null;
@@ -43,7 +41,6 @@ public final class FilenameOperations extends NativeOperations<Filename> {
     }
 
     public void free(@Nullable MemorySegment address) {
-        if (ownership == FULL || ownership == ELEMENTS)
-            GLib.free(address);
+        GLib.free(address);
     }
 }

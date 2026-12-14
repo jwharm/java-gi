@@ -25,10 +25,7 @@ import org.jspecify.annotations.Nullable;
 
 import java.lang.foreign.MemorySegment;
 
-import static org.javagi.base.TransferOwnership.ELEMENTS;
-import static org.javagi.base.TransferOwnership.FULL;
-
-public final class StringOperations extends NativeOperations<String> {
+public final class StringOperations implements NativeOperations<String> {
     public @Nullable String read(@Nullable MemorySegment address) {
         return address == null ? null : Interop.getString(address);
     }
@@ -38,7 +35,6 @@ public final class StringOperations extends NativeOperations<String> {
     }
 
     public void free(@Nullable MemorySegment address) {
-        if (ownership == FULL || ownership == ELEMENTS)
-            GLib.free(address);
+        GLib.free(address);
     }
 }
