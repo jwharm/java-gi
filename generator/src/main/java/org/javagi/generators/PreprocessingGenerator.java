@@ -367,11 +367,13 @@ public class PreprocessingGenerator extends TypedValueGenerator {
                 case NONE -> "FULL";
             };
 
-            builder.beginControlFlow("if ($1L != null)", getName())
-                   .addStatement("$L.getNativeOperationsT().setOwnership($T.$L)",
+            builder.beginControlFlow("if ($1L != null)", getName());
+            if (type.generic() == 1)
+                builder.addStatement("$1L.setNativeOperations($1L.getNativeOperationsT().withOwnership($2T.$3L))",
                            getName(), ClassNames.TRANSFER_OWNERSHIP, ownership);
-            if (type.generic() == 2)
-                builder.addStatement("$L.getNativeOperationsU().setOwnership($T.$L)",
+            else if (type.generic() == 2)
+                builder.addStatement("$1L.setNativeOperations($1L.getNativeOperationsT().withOwnership($2T.$3L),$W"
+                                        + "$1L.getNativeOperationsU().withOwnership($2T.$3L))",
                         getName(), ClassNames.TRANSFER_OWNERSHIP, ownership);
             builder.endControlFlow();
         }
@@ -589,11 +591,13 @@ public class PreprocessingGenerator extends TypedValueGenerator {
             // Generate "_fooGeneric" variable that will be used as argument to the Java callback method
             builder.addStatement("$T _$LGeneric = $L", getType(), getName(), marshalNativeToJava(type, CodeBlock.of(getName())))
                    .beginControlFlow("if (_$LGeneric != null)", getName())
-                   .addStatement("_$LGeneric.$L", getName(), setGenericType.build())
-                   .addStatement("_$LGeneric.getNativeOperationsT().setOwnership($T.$L)",
+                   .addStatement("_$LGeneric.$L", getName(), setGenericType.build());
+            if (generic == 1)
+                    builder.addStatement("_$1LGeneric.setNativeOperations(_$1LGeneric.getNativeOperationsT().withOwnership($2T.$3L))",
                            getName(), ClassNames.TRANSFER_OWNERSHIP, p.transferOwnership().toString());
-            if (generic == 2)
-                builder.addStatement("_$LGeneric.getNativeOperationsU().setOwnership($T.$L)",
+            else
+                builder.addStatement("_$1LGeneric.setNativeOperations(_$1LGeneric.getNativeOperationsT().withOwnership($2T.$3L),$W"
+                                        + "_$1LGeneric.getNativeOperationsU().withOwnership($2T.$3L))",
                         getName(), ClassNames.TRANSFER_OWNERSHIP, p.transferOwnership().toString());
             builder.endControlFlow();
         }

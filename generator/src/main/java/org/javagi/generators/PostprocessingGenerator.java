@@ -384,11 +384,13 @@ public class PostprocessingGenerator extends TypedValueGenerator {
                 builder.beginControlFlow("if ($L != null && $L != null)", getName(), identifier);
             else
                 builder.beginControlFlow("if ($L != null)", identifier);
-            builder.addStatement("$L", setGenericType.build())
-                   .addStatement("$L.getNativeOperationsT().setOwnership($T.$L)",
+            builder.addStatement("$L", setGenericType.build());
+            if (generic == 1)
+                   builder.addStatement("$1L.setNativeOperations($1L.getNativeOperationsT().withOwnership($2T.$3L))",
                            identifier, ClassNames.TRANSFER_OWNERSHIP, v.transferOwnership().toString());
-            if (generic == 2)
-                builder.addStatement("$L.getNativeOperationsU().setOwnership($T.$L)",
+            else
+                builder.addStatement("$1L.setNativeOperations($1L.getNativeOperationsT().withOwnership($2T.$3L),$W"
+                                        + "$1L.getNativeOperationsU().withOwnership($2T.$3L))",
                         identifier, ClassNames.TRANSFER_OWNERSHIP, v.transferOwnership().toString());
             builder.endControlFlow();
         }
@@ -464,11 +466,13 @@ public class PostprocessingGenerator extends TypedValueGenerator {
             CodeBlock identifier = isReturnValue ? CodeBlock.of("_returnValue")
                     : CodeBlock.of("_$LOut.get()", getName());
 
-            builder.beginControlFlow("if ($1L != null)", identifier)
-                    .addStatement("$L.getNativeOperationsT().setOwnership($T.$L)",
+            builder.beginControlFlow("if ($1L != null)", identifier);
+            if (type.generic() == 1)
+                    builder.addStatement("$1L.setNativeOperations($1L.getNativeOperationsT().withOwnership($2T.$3L))",
                             identifier, ClassNames.TRANSFER_OWNERSHIP, ownership);
-            if (type.generic() == 2)
-                builder.addStatement("$L.getNativeOperationsU().setOwnership($T.$L)",
+            else if (type.generic() == 2)
+                builder.addStatement("$1L.setNativeOperations($1L.getNativeOperationsT().withOwnership($2T.$3L),$W"
+                                        + "$1L.getNativeOperationsU().withOwnership($2T.$3L))",
                         identifier, ClassNames.TRANSFER_OWNERSHIP, ownership);
             builder.endControlFlow();
         }
