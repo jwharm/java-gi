@@ -22,18 +22,14 @@ package org.javagi.patches;
 import org.javagi.configuration.ClassNames;
 import org.javagi.gir.*;
 import org.javagi.gir.Record;
-import org.javagi.javapoet.ClassName;
 import org.javagi.util.Patch;
 
-import java.lang.foreign.MemorySegment;
-import java.util.Deque;
 import java.util.List;
 import java.util.Map;
 
 import static org.javagi.util.CollectionUtils.listOfNonNull;
 import static java.util.Collections.emptyList;
 import static org.javagi.util.CollectionUtils.mapOf;
-import static org.javagi.util.Conversions.nullable;
 
 public class GLibPatch implements Patch {
     @Override
@@ -41,20 +37,6 @@ public class GLibPatch implements Patch {
         Namespace ns = repository.namespace();
         if (!"GLib".equals(ns.name()))
             return;
-
-        // Add missing generic type parameters
-        for (var type : ns.select("TraverseNodeFunc#callback", "node", "*#type")) {
-            addTypeVariablesTU(type);
-        }
-        for (var type : ns.select("HashTable", "{new_similar,ref}", "*#return-value", "*#type")) {
-            addTypeVariablesTU(type);
-        }
-        for (var type : ns.select("HashTableIter", "init", "hash_table", "*#type")) {
-            addTypeVariablesTU(type);
-        }
-        for (var type : ns.select("HashTableIter", "get_hash_table", "*#return-value", "*#type")) {
-            addTypeVariablesTU(type);
-        }
 
         // Add missing generic type parameters
         for (var type : ns.select("Scanner", "scope_foreach_symbol", "func", "*#type")) {
@@ -124,149 +106,6 @@ public class GLibPatch implements Patch {
                 return $1T.unpack(this, true);
             }
             """, ClassNames.VARIANTS);
-
-        // Inject constructor in GHashTable class
-        var hashTable = (Record) ns.select("HashTable#record").getFirst();
-        inject(hashTable, """
-            private static final MethodHandle g_hash_table_new_full = Interop.downcallHandle(
-                    "g_hash_table_new_full",
-                    FunctionDescriptor.of(ValueLayout.ADDRESS, ValueLayout.ADDRESS,
-                                          ValueLayout.ADDRESS, ValueLayout.ADDRESS, ValueLayout.ADDRESS),
-                    false);
-
-            ///
-            /// Creates a new `GHashTable` with a reference count of 1.
-            ///
-            /// For the type parameters, use Java class (such as `String.class`). For
-            /// generic types, in which case it can be useful to use a [$1T].
-            ///
-            /// For example, to construct a `GHashTable` with String keys and values:
-            /// ```java
-            /// new HashTable<>(String.class, String.class);
-            /// ```
-            ///
-            /// And to construct a `GHashTable` with integer keys and flags values:
-            /// ```java
-            /// new HashTable<>(
-            ///     int.class,
-            ///     new TypeReference<Set<ApplicationFlags>() {}.getType()
-            /// );
-            /// ```
-            ///
-            /// @param genericTypeT the Java type of the keys `<T>`
-            /// @param genericTypeU the Java type of the values `<U>`
-            ///
-            public HashTable($6T genericTypeT, $6T genericTypeU) {
-                $2T<T> _operationsT = $2T.createFor(genericTypeT);
-                $2T<U> _operationsU = $2T.createFor(genericTypeU);
-        
-                $3T _result;
-                try {
-                    _result = (MemorySegment) g_hash_table_new_full.invokeExact(
-                            Interop.getHashFunc(_operationsT),
-                            Interop.getEqualFunc(_operationsT),
-                            Interop.getFreeFunc(_operationsT),
-                            Interop.getFreeFunc(_operationsU));
-                } catch (Throwable _err) {
-                    throw new AssertionError(_err);
-                }
-                $4T.propagateExceptions();
-        
-                super(_result);
-        
-                this._operationsT = _operationsT;
-                this._operationsU = _operationsU;
-                $5T.takeOwnership(this);
-                $5T.setFreeFunc(this, "g_hash_table_unref");
-            }
-            """, ClassNames.TYPE_REFERENCE, ClassNames.NATIVE_OPERATIONS, MemorySegment.class,
-                 ClassNames.EXCEPTION_HANDLER, ClassNames.MEMORY_CLEANER, nullable(java.lang.reflect.Type.class));
-
-        var sequence = (Record) ns.select("Sequence#record").getFirst();
-        inject(sequence, """
-            private static final MethodHandle g_sequence_new = Interop.downcallHandle(
-                    "g_sequence_new",
-                    FunctionDescriptor.of(ValueLayout.ADDRESS, ValueLayout.ADDRESS),
-                    false);
-        
-            ///
-            /// Creates a new GSequence.
-            ///
-            /// For the type parameters, use Java class (such as `String.class`). For
-            /// generic types, in which case it can be useful to use a [$1T].
-            ///
-            /// @param genericTypeT the Java type of the keys `<T>`
-            /// @since 2.14
-            ///
-            public Sequence($6T genericType) {
-                $2T<T> operations = $2T.createFor(genericType);
-                $3T _result;
-                $3T freeFunc = Interop.getFreeFunc(operations);
-                try {
-                    _result = ($3T) g_sequence_new.invokeExact(freeFunc);
-                } catch (Throwable _err) {
-                    throw new AssertionError(_err);
-                }
-                $4T.propagateExceptions();
-                this(_result);
-                this._operationsT = operations;
-                $5T.takeOwnership(this);
-                $5T.setFreeFunc(this, "g_sequence_free");
-            }
-            """, ClassNames.TYPE_REFERENCE, ClassNames.NATIVE_OPERATIONS, MemorySegment.class,
-                ClassNames.EXCEPTION_HANDLER, ClassNames.MEMORY_CLEANER, nullable(java.lang.reflect.Type.class));
-
-        // Inject "asJavaList()" method in list/array classes
-        String asJavaList = """
-            ///
-            /// Wrap this $1L in a Java $2T.
-            ///
-            /// @return a Java $2T that operates on the data in this $1L
-            ///
-            public $2T<T> asJavaList() {
-                return new $3T<T>(this);
-            }
-            """;
-
-        inject(sequence, asJavaList, sequence.cType(), List.class, ClassName.get("org.javagi.glib", "SequenceJavaList"));
-
-        var ptrArray = (Record) ns.select("PtrArray#record").getFirst();
-        inject(ptrArray, asJavaList, ptrArray.cType(), List.class, ClassName.get("org.javagi.glib", "PtrArrayJavaList"));
-
-        var slist = (Record) ns.select("SList#record").getFirst();
-        inject(slist, asJavaList, slist.cType(), List.class, ClassName.get("org.javagi.glib", "SListJavaList"));
-
-        var list = (Record) ns.select("List#record").getFirst();
-        inject(list, asJavaList, list.cType(), List.class, ClassName.get("org.javagi.glib", "ListJavaList"));
-
-        var queue = (Record) ns.select("Queue#record").getFirst();
-        inject(queue, asJavaList, queue.cType(), Deque.class, ClassName.get("org.javagi.glib", "QueueJavaDeque"));
-
-        // Inject "asJavaMap()" method in collection classes
-        String asJavaMap = """
-            ///
-            /// Wrap this $1L in a Java Map.
-            ///
-            /// @return a Java Map that operates on the data in this $1L
-            ///
-            public $2T<T, U> asJavaMap() {
-                return new $3T<T, U>(this);
-            }
-            """;
-
-        inject(hashTable, asJavaMap,hashTable.cType(), Map.class, ClassName.get("org.javagi.glib", "HashTableJavaMap"));
-
-        var tree = (Record) ns.select("Tree#record").getFirst();
-        inject(tree, asJavaMap, tree.cType(), Map.class, ClassName.get("org.javagi.glib", "TreeJavaMap"));
-    }
-
-    private static void addTypeVariablesTU(Node type) {
-        if (type instanceof Type t) {
-            t.withChildren(
-                    new Type(Map.of("java-gi-type-variable", "T"), emptyList()),
-                    new Type(Map.of("java-gi-type-variable", "U"), emptyList())
-            );
-        }
     }
 
     @Override

@@ -156,19 +156,9 @@ HashTableIter java-gi-generic=2
     .*#method.*key.gpointer#type java-gi-type-variable=T
     .*#method.*value.gpointer#type java-gi-type-variable=U
 
-{List,SList} java-gi-generic=1
-    .data#field.gpointer#type                         java-gi-type-variable=T name=()
-    .{next,prev}#field.*List#type.gpointer#type       java-gi-type-variable=T name=()
-    .*#method.*#parameter.gpointer#type               java-gi-type-variable=T
-    .*#method.*#parameter.*List#type.gpointer#type    java-gi-type-variable=T
-    .*#method.*#return-value.gpointer#type            java-gi-type-variable=T
-    .*#method.*#return-value.*List#type.gpointer#type java-gi-type-variable=T name=()
-
-PtrArray java-gi-generic=1
-    .*.*#parameter.gpointer#type      java-gi-type-variable=T
-    .*.*#parameter.*.gpointer#type    java-gi-type-variable=T
-    .*.*#return-value.gpointer#type   java-gi-type-variable=T
-    .*.*#return-value.*.gpointer#type java-gi-type-variable=T
+{List,SList,PtrArray} java-gi-generic=1 java-gi-custom
+HashTable java-gi-generic=2 java-gi-custom
+HashTableIter java-gi-skip
 
 Sequence java-gi-generic=1
     .*.*#parameter.gpointer#type      java-gi-type-variable=T
