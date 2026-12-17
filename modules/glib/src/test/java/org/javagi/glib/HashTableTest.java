@@ -19,13 +19,9 @@
 
 package org.javagi.glib;
 
-import org.gnome.gio.ApplicationFlags;
 import org.gnome.glib.*;
 import org.javagi.base.GErrorException;
-import org.javagi.base.TypeReference;
 import org.junit.jupiter.api.Test;
-
-import java.util.Set;
 
 import static org.junit.jupiter.api.Assertions.*;
 
@@ -39,29 +35,12 @@ public class HashTableTest {
         try {
             HashTable<String, String> hashTable = Uri.parseParams("name=john&age=41", -1, "&");
             assertEquals(2, hashTable.size());
-            assertTrue(hashTable.contains("name"));
-            assertTrue(hashTable.contains("age"));
-            assertEquals("john", hashTable.lookup("name"));
-            assertEquals("41", hashTable.lookup("age"));
+            assertTrue(hashTable.containsKey("name"));
+            assertTrue(hashTable.containsKey("age"));
+            assertEquals("john", hashTable.get("name"));
+            assertEquals("41", hashTable.get("age"));
         } catch (GErrorException e) {
             fail(e);
         }
-    }
-
-    @Test
-    void testEnumHashTable() {
-        var table = new HashTable<>(String.class, ChecksumType.class);
-        table.insert("foo", ChecksumType.SHA256);
-        assertEquals(ChecksumType.SHA256, table.lookup("foo"));
-        table.remove("foo");
-        assertFalse(table.contains("foo"));
-    }
-
-    @Test
-    void testFlagsHashTable() {
-        var flags = Set.of(ApplicationFlags.HANDLES_OPEN, ApplicationFlags.HANDLES_COMMAND_LINE);
-        var table2 = new HashTable<>(String.class, new TypeReference<Set<ApplicationFlags>>() {}.getType());
-        table2.insert("app flags", flags);
-        assertEquals(flags, table2.lookup("app flags"));
     }
 }

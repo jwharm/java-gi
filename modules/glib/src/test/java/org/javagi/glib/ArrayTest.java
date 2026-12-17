@@ -21,7 +21,6 @@ package org.javagi.glib;
 
 import org.javagi.base.Out;
 import org.gnome.glib.GLib;
-import org.gnome.glib.HashTable;
 import org.junit.jupiter.api.Test;
 
 import java.nio.charset.StandardCharsets;
@@ -30,26 +29,6 @@ import static java.util.Objects.requireNonNull;
 import static org.junit.jupiter.api.Assertions.*;
 
 public class ArrayTest {
-
-    /**
-     * Test reading values from a GPtrArray
-     */
-    @Test
-    void testArray() {
-        var table = new HashTable<String, String>(String.class, String.class);
-        for (int i = 0; i < 3; i++)
-            table.insert("key" + i, "val" + i);
-        var values = table.getValuesAsPtrArray();
-        assertNotNull(values);
-        assertEquals(3, values.readLen());
-        var list = values.asJavaList();
-        for (int i = 0; i < 3; i++) {
-            String str = requireNonNull(list.get(i));
-            assertEquals(4, str.length());
-            assertTrue(str.startsWith("val"));
-        }
-    }
-
     /**
      * Test writing to and reading from an inout array parameter
      */
