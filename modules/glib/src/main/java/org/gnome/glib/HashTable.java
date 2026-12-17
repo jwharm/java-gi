@@ -51,6 +51,9 @@ public class HashTable<T, U> extends AbstractMap<@Nullable T, @Nullable U> {
     /// @param operationsU native operations for the values
     /// @param ownership   specifies how ownership is transferred to us
     public HashTable(MemorySegment address, NativeOperations<T> operationsT, NativeOperations<U> operationsU, TransferOwnership ownership) {
+        if (address.equals(NULL))
+            return;
+
         try (Arena arena = Arena.ofConfined()) {
             MemorySegment iter = arena.allocate(getHashTableIterMemoryLayout());
             iterInit(iter, address);

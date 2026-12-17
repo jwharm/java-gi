@@ -1771,10 +1771,15 @@ public class Interop {
         }
     }
 
+    /**
+     * Read the length of a GArray.
+     *
+     * @param  array memory segment containing the GArray
+     * @return the length of the GArray
+     */
     public static int getGArrayLength(MemorySegment array) {
-        int _result = (int) NativeHandles.g_array_len.get(array, 0);
-        return _result;
-
+        MemorySegment sizedArray = array.reinterpret(G_ARRAY_MEMORY_LAYOUT.byteSize());
+        return (int) NativeHandles.g_array_len.get(sizedArray, 0);
     }
 
     /**
