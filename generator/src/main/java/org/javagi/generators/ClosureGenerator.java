@@ -19,7 +19,6 @@
 
 package org.javagi.generators;
 
-import org.javagi.gir.Record;
 import org.javagi.javapoet.*;
 import org.javagi.configuration.ClassNames;
 import org.javagi.util.GeneratedAnnotationBuilder;
@@ -328,11 +327,6 @@ public class ClosureGenerator {
 
             if (p.isOutParameter()) {
                 stmt.add("_$LOut", toJavaIdentifier(p.name()));
-                continue;
-            }
-
-            if (p.anyType() instanceof Type t && t.generic() > 0 && t.lookup() instanceof Record) {
-                stmt.add("_$LGeneric", toJavaIdentifier(p.name()));
                 continue;
             }
 

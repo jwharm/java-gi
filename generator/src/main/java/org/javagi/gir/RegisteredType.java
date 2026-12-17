@@ -66,7 +66,12 @@ public sealed interface RegisteredType extends Node
     }
 
     default CodeBlock constructorName() {
-        return CodeBlock.of("$T::new", typeName());
+        // All types with custom Java implementations currently don't have a
+        // memory-address-constructor. (This might change in the future.)
+        if (customJava())
+            return CodeBlock.of("null");
+        else
+            return CodeBlock.of("$T::new", typeName());
     }
 
     default CodeBlock destructorName() {

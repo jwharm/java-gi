@@ -86,7 +86,8 @@ public class CollectionUtils {
     }
 
     /**
-     * Similar to {@link List#of}, but ignores {@code null} arguments.
+     * Similar to {@link List#of}, but filters {@code null} arguments, and the
+     * returned list does not throw an NPE when calling {@code contains(null)}.
      */
     @SafeVarargs
     public static <T> List<T> listOfNonNull(T... elements) {

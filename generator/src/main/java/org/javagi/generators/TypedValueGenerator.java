@@ -24,6 +24,7 @@ import org.javagi.configuration.ClassNames;
 import org.javagi.gir.*;
 import org.javagi.gir.Class;
 import org.javagi.gir.Record;
+import org.javagi.util.NativeOperations;
 
 import javax.lang.model.element.Modifier;
 import java.lang.foreign.Arena;
@@ -35,6 +36,7 @@ import java.util.NoSuchElementException;
 import java.util.Set;
 
 import static org.javagi.gir.TransferOwnership.*;
+import static org.javagi.util.CollectionUtils.listOfNonNull;
 import static org.javagi.util.Conversions.*;
 
 class TypedValueGenerator {
@@ -363,6 +365,16 @@ class TypedValueGenerator {
                 else
                     yield CodeBlock.of("_$LGString", getName());
             }
+            case Record rec when listOfNonNull("GList", "GSList", "GPtrArray").contains(rec.cType()) ->
+                CodeBlock.of("$L.allocate($L, $L)",
+                        identifier, NativeOperations.getNativeOperationsConstructor(type.anyTypes().getFirst()),
+                        transfer());
+            case Record rec when "GHashTable".equals(rec.cType()) ->
+                    CodeBlock.of("$L.allocate($L, $L, $L)",
+                            identifier,
+                            NativeOperations.getNativeOperationsConstructor(type.anyTypes().get(0)),
+                            NativeOperations.getNativeOperationsConstructor(type.anyTypes().get(1)),
+                            transfer());
             default -> CodeBlock.of("$L.handle()", identifier);
         };
     }
@@ -548,6 +560,22 @@ class TypedValueGenerator {
         if (target != null && target.checkIsGString())
             return CodeBlock.of("$T.fromGString($L, $T.$L)",
                     ClassNames.INTEROP, identifier, ClassNames.TRANSFER_OWNERSHIP, transferOwnership);
+
+        if (target != null && listOfNonNull("GList", "GSList").contains(target.cType()))
+            return CodeBlock.of("new $T($L, $L, $T.$L)",
+                    getTypeName(type), identifier, NativeOperations.getNativeOperationsConstructor(type.anyTypes().getFirst()),
+                    ClassNames.TRANSFER_OWNERSHIP, transferOwnership);
+
+        if (target != null && "GPtrArray".equals(target.cType()))
+            return CodeBlock.of("new $T($L, $L)",
+                    getTypeName(type), identifier, NativeOperations.getNativeOperationsConstructor(type.anyTypes().getFirst()));
+
+        if (target != null && "GHashTable".equals(target.cType()))
+            return CodeBlock.of("new $T($L, $L, $L, $T.$L)",
+                    getTypeName(type), identifier,
+                    NativeOperations.getNativeOperationsConstructor(type.anyTypes().get(0)),
+                    NativeOperations.getNativeOperationsConstructor(type.anyTypes().get(1)),
+                    ClassNames.TRANSFER_OWNERSHIP, transferOwnership);
 
         if ((target instanceof Record && !isTypeInstance && !isTypeClass)
                 || target instanceof Union

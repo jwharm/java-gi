@@ -25,7 +25,6 @@ import org.javagi.configuration.ClassNames;
 import org.javagi.gir.*;
 import org.javagi.gir.Class;
 import org.javagi.gir.Record;
-import org.javagi.util.NativeOperations;
 import org.jspecify.annotations.Nullable;
 
 import java.lang.foreign.ValueLayout;
@@ -53,7 +52,6 @@ public class PostprocessingGenerator extends TypedValueGenerator {
         freeGBytes(builder);
         freeGString(builder);
         unrefGObject(builder);
-        setNativeOperations(builder);
         takeOwnership(builder);
         scope(builder);
         reinterpretReturnedSegment(builder);
@@ -198,7 +196,7 @@ public class PostprocessingGenerator extends TypedValueGenerator {
     // Add cleaner to a struct/boxed/union pointer that we "own".
     // * Only for return values and out-parameters
     // * Exclude foreign types
-    // * GBytes and GString have their own postprocessing
+    // * GBytes, GString and GLib collections have custom ownership handling
     // * GTypeInstance/Class/Interface are special cases
     private void takeOwnership(MethodSpec.Builder builder) {
         if (func == null)
@@ -212,6 +210,9 @@ public class PostprocessingGenerator extends TypedValueGenerator {
 
         if (target instanceof Record r
                 && (r.foreign() || r.checkIsGBytes() || r.checkIsGString()))
+            return;
+
+        if (List.of("GList", "GSList", "GPtrArray", "GHashTable").contains(target.cType()))
             return;
 
         if (List.of("GTypeInstance", "GTypeClass", "GTypeInterface").contains(target.cType()))
@@ -342,60 +343,6 @@ public class PostprocessingGenerator extends TypedValueGenerator {
             builder.addStatement("if (srcBoxed != null) _returnValue = _returnValue.reinterpret(srcBoxed.byteSize())");
     }
 
-    void setNativeOperations(MethodSpec.Builder builder) {
-        if (! (v instanceof Field || v instanceof ReturnValue || (v instanceof Parameter p && p.isOutParameter())))
-            return;
-
-        String identifier = switch (v) {
-            case Field _, ReturnValue _ -> "_returnValue";
-            case Parameter _ -> getName() + ".get()";
-            default -> throw new IllegalStateException("Unexpected value: " + v);
-        };
-
-        // Set the generic type operations for a returned generic instance
-        if (v.anyType() instanceof Type t && t.generic() > 0 && t.lookup() instanceof Record) {
-            int generic = 1;
-            CodeBlock.Builder setGenericType = CodeBlock.builder().add("$L.", identifier);
-            if (t.genericActual() instanceof RegisteredType rt)
-                setGenericType.add("setGenericType($T.class)", rt.typeName());
-            else if (t.typeVariable() instanceof String tv)
-                setGenericType.add("setNativeOperations(_operations$L)", tv);
-            else if (t.anyTypes().size() == 1)
-                setGenericType.add("setNativeOperations($L)",
-                        NativeOperations.getNativeOperationsConstructor(t.anyTypes().getFirst()));
-            else if (t.anyTypes().size() == 2) {
-                setGenericType.add("setNativeOperations($L, $L)",
-                        NativeOperations.getNativeOperationsConstructor(t.anyTypes().getFirst()),
-                        NativeOperations.getNativeOperationsConstructor(t.anyTypes().getLast()));
-                generic = 2;
-            }
-            else if (genericType && t.lookup().generic() > 0) {
-                if (t.lookup().generic() == 1)
-                    setGenericType.add("setNativeOperations(_operationsT)");
-                else {
-                    setGenericType.add("setNativeOperations(_operationsT, _operationsU)");
-                    generic = 2;
-                }
-            } else {
-                return;
-            }
-
-            if (v instanceof Parameter)
-                builder.beginControlFlow("if ($L != null && $L != null)", getName(), identifier);
-            else
-                builder.beginControlFlow("if ($L != null)", identifier);
-            builder.addStatement("$L", setGenericType.build());
-            if (generic == 1)
-                   builder.addStatement("$1L.setNativeOperations($1L.getNativeOperationsT().withOwnership($2T.$3L))",
-                           identifier, ClassNames.TRANSFER_OWNERSHIP, v.transferOwnership().toString());
-            else
-                builder.addStatement("$1L.setNativeOperations($1L.getNativeOperationsT().withOwnership($2T.$3L),$W"
-                                        + "$1L.getNativeOperationsU().withOwnership($2T.$3L))",
-                        identifier, ClassNames.TRANSFER_OWNERSHIP, v.transferOwnership().toString());
-            builder.endControlFlow();
-        }
-    }
-
     private void writePrimitiveAliasPointer(MethodSpec.Builder builder) {
         if (target instanceof Alias a && a.isValueWrapper()
                 && type.isPointer()
@@ -446,35 +393,6 @@ public class PostprocessingGenerator extends TypedValueGenerator {
             builder.beginControlFlow("if ($L.get() instanceof $T _gobjectUpcall)", paramName, ClassNames.G_OBJECT)
                    .addStatement("_gobjectUpcall.ref()")
                    .endControlFlow();
-        }
-
-        // When an upcall returns a value to native code, change the ownership of container types and their elements:
-        // - When full ownership is transferred to native code, our own code has no ownership anymore.
-        // - When native code becomes owner of the container, we keep ownership of the elements.
-        // - No ownership transfer: we keep full ownership.
-        boolean isReturnValue = v instanceof ReturnValue;
-        boolean isOutParameter = v instanceof Parameter p && p.isOutParameter();
-        boolean isCollectionType = type != null && type.generic() > 0 && target instanceof Record;
-
-        if (isCollectionType && (isReturnValue || isOutParameter)) {
-            String ownership = switch(v.transferOwnership()) {
-                case FULL -> "NONE";
-                case CONTAINER -> "ELEMENTS";
-                case NONE -> "FULL";
-            };
-
-            CodeBlock identifier = isReturnValue ? CodeBlock.of("_returnValue")
-                    : CodeBlock.of("_$LOut.get()", getName());
-
-            builder.beginControlFlow("if ($1L != null)", identifier);
-            if (type.generic() == 1)
-                    builder.addStatement("$1L.setNativeOperations($1L.getNativeOperationsT().withOwnership($2T.$3L))",
-                            identifier, ClassNames.TRANSFER_OWNERSHIP, ownership);
-            else if (type.generic() == 2)
-                builder.addStatement("$1L.setNativeOperations($1L.getNativeOperationsT().withOwnership($2T.$3L),$W"
-                                        + "$1L.getNativeOperationsU().withOwnership($2T.$3L))",
-                        identifier, ClassNames.TRANSFER_OWNERSHIP, ownership);
-            builder.endControlFlow();
         }
     }
 
