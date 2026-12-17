@@ -40,9 +40,7 @@ import static java.lang.foreign.MemorySegment.NULL;
 import static java.util.Objects.requireNonNull;
 import static org.javagi.base.TransferOwnership.*;
 
-/**
- * Use a GPtrArray as a Java List.
- */
+/// Use a GPtrArray as a Java List.
 public class PtrArray<T> extends AbstractList<T> {
     static {
         GLib.javagi$ensureInitialized();
@@ -50,11 +48,10 @@ public class PtrArray<T> extends AbstractList<T> {
 
     private final ArrayList<@Nullable T> arrayList = new ArrayList<>();
 
-    ///
     /// Create a PtrArray proxy instance for the provided memory address.
     ///
     /// @param address the memory address of the native object
-    ///
+    /// @param operations native operations for the keys
     public PtrArray(MemorySegment address, NativeOperations<T> operations) {
         if (address.equals(NULL))
             return;
@@ -69,35 +66,27 @@ public class PtrArray<T> extends AbstractList<T> {
         Collections.addAll(arrayList, elements);
     }
 
-    /**
-     * Create a new empty PtrArray.
-     */
+    /// Create a new empty PtrArray.
     public PtrArray() {
     }
 
-    /**
-     * Create a new PtrArray and copy the elements from {@code other} into it.
-     *
-     * @param other a Collection to copy into the new PtrArray
-     */
+    /// Create a new PtrArray and copy the elements from `other` into it.
+    ///
+    /// @param other a Collection to copy into the new PtrArray
     public PtrArray(Collection<T> other) {
         addAll(other);
     }
 
-    ///
     /// Get the GType of the PtrArray class.
     ///
     /// @return the GType
-    ///
     public static @Nullable Type getType() {
         return Interop.getType("g_ptr_array_get_type");
     }
 
-    ///
-    /// The memory layout of the native struct.
+    /// The memory layout of the native PtrArray struct.
     ///
     /// @return the memory layout
-    ///
     public static MemoryLayout getMemoryLayout() {
         return MemoryLayout.structLayout(
                     ValueLayout.ADDRESS.withName("pdata"),
@@ -106,11 +95,11 @@ public class PtrArray<T> extends AbstractList<T> {
                 ).withName("GPtrArray");
     }
 
-    /**
-     * Allocate and return a native GPtrArray.
-     *
-     * @return the memory address of the GPtrArray
-     */
+    /// Allocate and return a native GPtrArray.
+    ///
+    /// @param operations native operations for the pointers
+    /// @param ownership  specifies how ownership is transferred
+    /// @return the memory address of the GPtrArray
     public MemorySegment allocate(NativeOperations<T> operations, TransferOwnership ownership) {
         if (arrayList.isEmpty())
             return NULL;
@@ -157,14 +146,17 @@ public class PtrArray<T> extends AbstractList<T> {
         arrayList.clear();
     }
 
+    // read the pdata field
     private static MemorySegment readPdata(MemorySegment address) {
         return (MemorySegment) NativeHandles.pdata.get(address, 0);
     }
 
+    // read the len field
     private static int readLen(MemorySegment address) {
         return (int) NativeHandles.len.get(address, 0);
     }
 
+    // g_ptr_array_new_with_free_func
     private static MemorySegment newWithFreeFunc(MemorySegment elementFreeFunc) {
         try {
             return (MemorySegment) NativeHandles.g_ptr_array_new_with_free_func.invokeExact(elementFreeFunc);
@@ -175,6 +167,7 @@ public class PtrArray<T> extends AbstractList<T> {
         }
     }
 
+    // g_ptr_array_add
     private void add(MemorySegment address, @Nullable T data, NativeOperations<T> operations, TransferOwnership ownership) {
         try {
             if (data == null)
@@ -190,6 +183,7 @@ public class PtrArray<T> extends AbstractList<T> {
         }
     }
 
+    // g_ptr_array_set_size
     private void setSize(MemorySegment address, int length) {
         try {
             NativeHandles.g_ptr_array_set_size.invokeExact(address, length);
@@ -200,6 +194,7 @@ public class PtrArray<T> extends AbstractList<T> {
         }
     }
 
+    // g_ptr_array_unref
     private static void unref(MemorySegment address) {
         try {
             NativeHandles.g_ptr_array_unref.invokeExact(address);

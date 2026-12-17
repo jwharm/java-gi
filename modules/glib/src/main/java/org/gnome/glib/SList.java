@@ -36,23 +36,20 @@ import java.util.Collection;
 import static java.lang.foreign.MemorySegment.NULL;
 import static org.javagi.base.TransferOwnership.*;
 
-/**
- * Use a GSList as a Java List.
- */
-public class SList<T> extends AbstractList<T> {
+/// Use a GSList as a Java List.
+public class SList<T> extends AbstractList<@Nullable T> {
     static {
         GLib.javagi$ensureInitialized();
     }
 
     private final static Cleaner CLEANER = Cleaner.create();
+    private final ArrayList<@Nullable T> arrayList = new ArrayList<>();
 
-    private final ArrayList<T> arrayList = new ArrayList<>();
-
-    ///
     /// Create a SList proxy instance for the provided memory address.
     ///
     /// @param address the memory address of the native object
-    ///
+    /// @param operations native operations for the keys
+    /// @param ownership  specifies how ownership is transferred to us
     public SList(MemorySegment address, NativeOperations<T> operations, TransferOwnership ownership) {
         MemorySegment slist = Interop.reinterpret(address, SListNode.getMemoryLayout().byteSize());
 
@@ -70,26 +67,23 @@ public class SList<T> extends AbstractList<T> {
             new SListNode<>(slist).free();
     }
 
-    /**
-     * Create a new empty SList.
-     */
+    /// Create a new empty SList.
     public SList() {
     }
 
-    /**
-     * Create a new SList and copy the elements from {@code other} into it.
-     *
-     */
+    /// Create a new SList and copy the elements from `other` into it.
+    ///
+    /// @param other a Collection to copy into the new SList
     public SList(Collection<T> other) {
         addAll(other);
     }
 
-    /**
-     * Allocate and return a native GSList.
-     *
-     * @return the memory address of the first GSList node, or
-     *         {@link MemorySegment#NULL} when the list is empty.
-     */
+    /// Allocate and return a native GSList.
+    ///
+    /// @param  operations native operations for the keys
+    /// @param  ownership  specifies how ownership is transferred
+    /// @return the memory address of the first GList node, or
+    ///         [MemorySegment#NULL] when the list is empty.
     public MemorySegment allocate(NativeOperations<T> operations, TransferOwnership ownership) {
         if (arrayList.isEmpty())
             return NULL;
@@ -112,7 +106,7 @@ public class SList<T> extends AbstractList<T> {
     private record State<T> (MemorySegment address, NativeOperations<T> operations, TransferOwnership ownership)
             implements Runnable {
         public void run() {
-            if (ownership == FULL || ownership == ELEMENTS) {
+            if (ownership == NONE || ownership == CONTAINER) {
                 SListNode<T> node = new SListNode<>(address);
                 while (node != null) {
                     node.freeData(operations, ownership);
@@ -120,7 +114,7 @@ public class SList<T> extends AbstractList<T> {
                 }
             }
 
-            if (ownership == FULL || ownership == CONTAINER) {
+            if (ownership == NONE || ownership == ELEMENTS) {
                 SListNode<T> node = new SListNode<>(address);
                 node.free();
             }
@@ -128,7 +122,7 @@ public class SList<T> extends AbstractList<T> {
     }
 
     @Override
-    public T get(int index) {
+    public @Nullable T get(int index) {
         return arrayList.get(index);
     }
 
@@ -138,22 +132,22 @@ public class SList<T> extends AbstractList<T> {
     }
 
     @Override
-    public T set(int index, T element) {
+    public @Nullable T set(int index, @Nullable T element) {
         return arrayList.set(index, element);
     }
 
     @Override
-    public void add(int index, T element) {
+    public void add(int index, @Nullable T element) {
         arrayList.add(index, element);
     }
 
     @Override
-    public T remove(int index) {
+    public @Nullable T remove(int index) {
         return arrayList.remove(index);
     }
 
     @Override
-    public boolean add(T t) {
+    public boolean add(@Nullable T t) {
         return arrayList.add(t);
     }
 

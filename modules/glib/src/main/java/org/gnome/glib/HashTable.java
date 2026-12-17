@@ -36,9 +36,7 @@ import org.jspecify.annotations.Nullable;
 import static java.lang.foreign.MemorySegment.NULL;
 import static org.javagi.base.TransferOwnership.*;
 
-/**
- * Use a GHashTable as a Java Map.
- */
+/// Use a GHashTable as a Java Map.
 public class HashTable<T, U> extends AbstractMap<@Nullable T, @Nullable U> {
     static {
         GLib.javagi$ensureInitialized();
@@ -46,11 +44,12 @@ public class HashTable<T, U> extends AbstractMap<@Nullable T, @Nullable U> {
 
     private final HashMap<@Nullable T, @Nullable U> hashMap = new HashMap<>();
 
+    /// Create a Java Map for the provided GHashTable memory address.
     ///
-    /// Create a HashTable proxy instance for the provided memory address.
-    ///
-    /// @param address the memory address of the native object
-    ///
+    /// @param address     the memory address of the native object
+    /// @param operationsT native operations for the keys
+    /// @param operationsU native operations for the values
+    /// @param ownership   specifies how ownership is transferred to us
     public HashTable(MemorySegment address, NativeOperations<T> operationsT, NativeOperations<U> operationsU, TransferOwnership ownership) {
         try (Arena arena = Arena.ofConfined()) {
             MemorySegment iter = arena.allocate(getHashTableIterMemoryLayout());
@@ -72,20 +71,16 @@ public class HashTable<T, U> extends AbstractMap<@Nullable T, @Nullable U> {
         putAll(other);
     }
 
-    ///
     /// Get the GType of the HashTable class.
     ///
     /// @return the GType
-    ///
     public static @Nullable Type getType() {
         return Interop.getType("g_hash_table_get_type");
     }
 
-    ///
-    /// The memory layout of the native struct.
+    /// The memory layout of the native GHashTable struct.
     ///
     /// @return the memory layout
-    ///
     private static MemoryLayout getHashTableIterMemoryLayout() {
         return MemoryLayout.structLayout(
                 ValueLayout.ADDRESS.withName("dummy1"),
@@ -147,14 +142,20 @@ public class HashTable<T, U> extends AbstractMap<@Nullable T, @Nullable U> {
         return hashMap.values();
     }
 
-    public MemorySegment allocate(NativeOperations<T> operationsT, NativeOperations<U> operationsU,
-                                  TransferOwnership ownership) {
+    /// Allocate a new GHashTable with the contents of this Map
+    ///
+    /// @param operationsT native operations for the keys
+    /// @param operationsU native operations for the values
+    /// @param ownership   specifies how ownership is transferred
+    /// @return the memory address of the GHashTable
+    public MemorySegment allocate(NativeOperations<T> operationsT, NativeOperations<U> operationsU, TransferOwnership ownership) {
         MemorySegment hashTable = newFull(operationsT, operationsU);
         for (Map.Entry<T, U> entry : hashMap.entrySet())
             insert(hashTable, operationsT, operationsU, ownership, entry.getKey(), entry.getValue());
         return hashTable;
     }
 
+    // g_hash_table_iter_init
     private static void iterInit(MemorySegment iter, MemorySegment hashTable) {
         try {
             NativeHandles.g_hash_table_iter_init.invokeExact(iter, hashTable);
@@ -165,6 +166,7 @@ public class HashTable<T, U> extends AbstractMap<@Nullable T, @Nullable U> {
         }
     }
 
+    // g_hash_table_iter_next
     private static <T, U> boolean iterNext(MemorySegment iter,
                                            Arena arena,
                                            NativeOperations<T> operationsT, NativeOperations<U> operationsU,
@@ -184,6 +186,7 @@ public class HashTable<T, U> extends AbstractMap<@Nullable T, @Nullable U> {
         return result != 0;
     }
 
+    // g_hash_table_new_full
     private static <T, U> MemorySegment newFull(NativeOperations<T> operationsT, NativeOperations<U> operationsU) {
         try {
             return (MemorySegment) NativeHandles.g_hash_table_new_full.invokeExact(
@@ -198,6 +201,7 @@ public class HashTable<T, U> extends AbstractMap<@Nullable T, @Nullable U> {
         }
     }
 
+    // g_hash_table_insert
     private static <T, U> void insert(MemorySegment hashTable,
                                       NativeOperations<T> operationsT, NativeOperations<U> operationsU,
                                       TransferOwnership ownership,
@@ -227,6 +231,7 @@ public class HashTable<T, U> extends AbstractMap<@Nullable T, @Nullable U> {
         }
     }
 
+    // g_hash_table_unref
     private static void unref(MemorySegment address) {
         try {
             NativeHandles.g_hash_table_unref.invokeExact(address);
