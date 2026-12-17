@@ -21,9 +21,9 @@ package org.javagi.regress;
 
 import org.gnome.gi.regress.*;
 import org.gnome.glib.List;
+import org.gnome.glib.PtrArray;
 import org.gnome.gobject.GObject;
 import org.javagi.base.Out;
-import org.javagi.base.TransferOwnership;
 import org.junit.jupiter.api.Test;
 
 import java.lang.foreign.Arena;
@@ -79,17 +79,16 @@ public class TestStruct {
     @Test
     void structWithArrays() {
         var structArray = new TestStructA[] {new TestStructA(), new TestStructA()};
-        var objArray = new TestObj[] {new TestObj(), new TestObj(), new TestObj()};
-        var objList = new List<>(TestObj.class, TransferOwnership.NONE);
-        for (int i = 0; i < 4; i++)
-            objList.add(new TestObj());
-        var struct = new TestStructD(structArray, objArray, objArray[0], objList, objArray);
+        var objArray = new TestObj[] {new TestObj(), new TestObj()};
+        var objPtrArray = new PtrArray<>(java.util.List.of(new TestObj(), new TestObj(), new TestObj()));
+        var objList = new List<>(java.util.List.of(new TestObj(), new TestObj(), new TestObj(), new TestObj()));
+        var struct = new TestStructD(structArray, objArray, objArray[0], objList, objPtrArray);
 
         assertEquals(2, requireNonNull(struct.readArray1()).length);
         assertEquals(3, requireNonNull(struct.readArray2()).length);
         assertInstanceOf(TestObj.class, struct.readField());
         assertEquals(4, struct.readList().size());
-        assertEquals(3, requireNonNull(struct.readGarray()).length);
+        assertEquals(3, requireNonNull(struct.readGarray()).size());
     }
 
     @Test

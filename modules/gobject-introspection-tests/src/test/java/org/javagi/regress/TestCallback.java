@@ -266,7 +266,7 @@ public class TestCallback {
     @Test
     void hashTable() {
         var hasBeenCalled = new AtomicBoolean(false);
-        HashTable<String, Integer> hashtable = new HashTable<>(String.class, int.class);
+        HashTable<String, Integer> hashtable = new HashTable<>();
         hashtable.put("a", 1);
         hashtable.put("b", 2);
         hashtable.put("c", 3);

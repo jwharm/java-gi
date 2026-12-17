@@ -23,7 +23,6 @@ import org.gnome.gi.regress.*;
 import org.gnome.gobject.GObject;
 import org.javagi.base.Filename;
 import org.javagi.base.Out;
-import org.javagi.base.TransferOwnership;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Disabled;
 import org.junit.jupiter.api.Test;
@@ -91,7 +90,7 @@ public class TestAnnotationObject {
             hasBeenCalled.set(true);
             assertIterableEquals(input, list);
         });
-        var list = new org.gnome.glib.List<>(String.class, TransferOwnership.NONE);
+        var list = new org.gnome.glib.List<String>();
         list.addAll(input);
         o.emitListSignal(list);
         assertTrue(hasBeenCalled.get());

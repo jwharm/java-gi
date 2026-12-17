@@ -23,7 +23,6 @@ import org.gnome.gi.regress.TestObj;
 import org.gnome.gi.regress.TestSubObj;
 import org.gnome.glib.Type;
 import org.javagi.base.Out;
-import org.javagi.base.TransferOwnership;
 import org.junit.jupiter.api.Test;
 
 import java.util.List;
@@ -52,7 +51,7 @@ public class TestGList {
 
     @Test
     void noneIn() {
-        var list = new org.gnome.glib.List<>(String.class, TransferOwnership.NONE);
+        var list = new org.gnome.glib.List<String>();
         list.addAll(STR_LIST);
         testGlistNothingIn(list);
         testGlistNothingIn2(list);
@@ -73,7 +72,7 @@ public class TestGList {
 
     @Test
     void containerIn() {
-        var list = new org.gnome.glib.List<>(Type.class, TransferOwnership.CONTAINER);
+        var list = new org.gnome.glib.List<Type>();
         list.add(TestObj.getType());
         list.add(TestSubObj.getType());
         testGlistGtypeContainerIn(list);

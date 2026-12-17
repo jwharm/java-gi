@@ -1,5 +1,5 @@
 /* Java-GI - Java language bindings for GObject-Introspection-based libraries
- * Copyright (C) 2025 Jan-Willem Harmannij
+ * Copyright (C) 2025-2026 Jan-Willem Harmannij
  *
  * SPDX-License-Identifier: LGPL-2.1-or-later
  *
@@ -20,35 +20,38 @@
 package org.javagi.gimarshallingtests;
 
 import org.gnome.gi.gimarshallingtests.BoxedStruct;
+import org.gnome.glib.PtrArray;
 import org.javagi.base.Out;
 import org.junit.jupiter.api.Test;
+
+import java.util.List;
 
 import static org.gnome.gi.gimarshallingtests.GIMarshallingTests.*;
 import static org.junit.jupiter.api.Assertions.*;
 
 public class TestGPtrArray {
-    private static final String[] TEST_UTF8_ARRAY = {"0", "1", "2"};
+    private static final PtrArray<String> TEST_UTF8_ARRAY = new PtrArray<>(List.of("0", "1", "2"));
 
     @Test
     void utf8NoneReturn() {
-        assertArrayEquals(TEST_UTF8_ARRAY, gptrarrayUtf8NoneReturn());
+        assertIterableEquals(TEST_UTF8_ARRAY, gptrarrayUtf8NoneReturn());
     }
 
     @Test
     void utf8ContainerReturn() {
-        assertArrayEquals(TEST_UTF8_ARRAY, gptrarrayUtf8ContainerReturn());
+        assertIterableEquals(TEST_UTF8_ARRAY, gptrarrayUtf8ContainerReturn());
     }
 
     @Test
     void utf8FullReturn() {
-        assertArrayEquals(TEST_UTF8_ARRAY, gptrarrayUtf8FullReturn());
+        assertIterableEquals(TEST_UTF8_ARRAY, gptrarrayUtf8FullReturn());
     }
 
     @Test
     void boxedStructFullReturn() {
-        BoxedStruct[] structs = gptrarrayBoxedStructFullReturn();
+        PtrArray<BoxedStruct> structs = gptrarrayBoxedStructFullReturn();
         assertNotNull(structs);
-        assertEquals(3, structs.length);
+        assertEquals(3, structs.size());
     }
 
     @Test
@@ -68,40 +71,40 @@ public class TestGPtrArray {
 
     @Test
     void utf8NoneOut() {
-        var v = new Out<String[]>();
+        var v = new Out<PtrArray<String>>();
         gptrarrayUtf8NoneOut(v);
-        assertArrayEquals(TEST_UTF8_ARRAY, v.get());
+        assertIterableEquals(TEST_UTF8_ARRAY, v.get());
     }
 
     @Test
     void utf8NoneOutUninitialized() {
-        var v = new Out<String[]>();
+        var v = new Out<PtrArray<String>>();
         assertThrows(NullPointerException.class, () -> gptrarrayUtf8NoneOutUninitialized(v));
     }
 
     @Test
     void utf8ContainerOut() {
-        var v = new Out<String[]>();
+        var v = new Out<PtrArray<String>>();
         gptrarrayUtf8ContainerOut(v);
-        assertArrayEquals(TEST_UTF8_ARRAY, v.get());
+        assertIterableEquals(TEST_UTF8_ARRAY, v.get());
     }
 
     @Test
     void utf8ContainerOutUninitialized() {
-        var v = new Out<String[]>();
+        var v = new Out<PtrArray<String>>();
         assertThrows(NullPointerException.class, () -> gptrarrayUtf8ContainerOutUninitialized(v));
     }
 
     @Test
     void utf8FullOut() {
-        var v = new Out<String[]>();
+        var v = new Out<PtrArray<String>>();
         gptrarrayUtf8FullOut(v);
-        assertArrayEquals(TEST_UTF8_ARRAY, v.get());
+        assertIterableEquals(TEST_UTF8_ARRAY, v.get());
     }
 
     @Test
     void utf8FullOutUninitialized() {
-        var v = new Out<String[]>();
+        var v = new Out<PtrArray<String>>();
         assertThrows(NullPointerException.class, () -> gptrarrayUtf8FullOutUninitialized(v));
     }
 
@@ -109,20 +112,20 @@ public class TestGPtrArray {
     void utf8NoneInout() {
         var v = new Out<>(TEST_UTF8_ARRAY);
         gptrarrayUtf8NoneInout(v);
-        assertArrayEquals(new String[] {"-2", "-1", "0", "1"}, v.get());
+        assertIterableEquals(List.of("-2", "-1", "0", "1"), v.get());
     }
 
     @Test
     void utf8ContainerInout() {
         var v = new Out<>(TEST_UTF8_ARRAY);
         gptrarrayUtf8ContainerInout(v);
-        assertArrayEquals(new String[] {"-2", "-1", "0", "1"}, v.get());
+        assertIterableEquals(List.of("-2", "-1", "0", "1"), v.get());
     }
 
     @Test
     void utf8CFullInout() {
         var v = new Out<>(TEST_UTF8_ARRAY);
         gptrarrayUtf8FullInout(v);
-        assertArrayEquals(new String[] {"-2", "-1", "0", "1"}, v.get());
+        assertIterableEquals(List.of("-2", "-1", "0", "1"), v.get());
     }
 }

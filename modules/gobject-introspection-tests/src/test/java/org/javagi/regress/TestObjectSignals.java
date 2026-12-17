@@ -162,7 +162,7 @@ public class TestObjectSignals {
 
     @Test
     void hash() {
-        HashTable<String, Byte> hashTable1 = new HashTable<>(String.class, byte.class);
+        HashTable<String, Byte> hashTable1 = new HashTable<>();
         hashTable1.putAll(Map.of("a", (byte) 1, "b", (byte) 2));
         var o = new TestObj();
         var counter = new AtomicInteger(0);
