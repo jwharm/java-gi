@@ -52,7 +52,7 @@ public class PtrArray<T> extends AbstractList<T> {
     ///
     /// @param address the memory address of the native object
     /// @param operations native operations for the keys
-    public PtrArray(MemorySegment address, NativeOperations<T> operations) {
+    public PtrArray(MemorySegment address, NativeOperations<T> operations, TransferOwnership ownership) {
         if (address.equals(NULL))
             return;
 
@@ -60,10 +60,12 @@ public class PtrArray<T> extends AbstractList<T> {
         MemorySegment pdata = readPdata(gPtrArray);
         int len = readLen(gPtrArray);
         @Nullable T[] elements = Interop.getGenericArray(operations, pdata, len, NONE);
-        unref(gPtrArray);
         requireNonNull(elements);
         arrayList.ensureCapacity(len);
         Collections.addAll(arrayList, elements);
+
+        if (ownership == FULL || ownership == CONTAINER)
+            unref(gPtrArray);
     }
 
     /// Create a new empty PtrArray.

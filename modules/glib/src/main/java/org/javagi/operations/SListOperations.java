@@ -19,55 +19,42 @@
 
 package org.javagi.operations;
 
-import org.javagi.base.TransferOwnership;
+import org.gnome.glib.SList;
 import org.jspecify.annotations.Nullable;
 
 import java.lang.foreign.MemorySegment;
 
-import static org.javagi.base.TransferOwnership.ELEMENTS;
+import static java.lang.foreign.MemorySegment.NULL;
 import static org.javagi.base.TransferOwnership.FULL;
+import static org.javagi.base.TransferOwnership.NONE;
 
-public class ManagedOperations<A> implements NativeOperations<A> {
-    private NativeOperations<A> operations;
-    private TransferOwnership ownership;
+public class SListOperations<T> implements NativeOperations<SList<T>> {
+    private final NativeOperations<T> operations;
 
-    public ManagedOperations(NativeOperations<A> operations, TransferOwnership ownership) {
-        this.operations = operations;
-        this.ownership = ownership;
-    }
-
-    public NativeOperations<A> getOperations() {
-        return operations;
-    }
-
-    public void setOperations(NativeOperations<A> operations) {
+    public SListOperations(NativeOperations<T> operations) {
         this.operations = operations;
     }
 
-    public TransferOwnership getOwnership() {
-        return ownership;
-    }
-
-    public void setOwnership(TransferOwnership ownership) {
-        this.ownership = ownership;
+    @Override
+    public @Nullable SList<T> read(@Nullable MemorySegment address) {
+        if (address == null)
+            return null;
+        return new SList<>(address, operations, NONE);
     }
 
     @Override
-    public @Nullable A read(@Nullable MemorySegment address) {
-        return operations.read(address);
+    public MemorySegment write(@Nullable SList<T> value) {
+        return value == null ? NULL : value.allocate(operations, NONE);
     }
 
     @Override
-    public MemorySegment write(@Nullable A value) {
-        if (ownership == ELEMENTS || ownership == FULL)
-            return operations.copy(value);
-        else
-            return operations.write(value);
+    public MemorySegment copy(@Nullable SList<T> value) {
+        return value == null ? NULL : value.allocate(operations, FULL);
     }
 
     @Override
     public void free(@Nullable MemorySegment address) {
-        if (ownership == ELEMENTS || ownership == FULL)
-            operations.free(address);
+        if (address != null)
+            new SList<>(address, operations, FULL);
     }
 }

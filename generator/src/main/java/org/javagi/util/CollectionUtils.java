@@ -65,6 +65,14 @@ public class CollectionUtils {
     }
 
     /**
+     * When the list is {@code null} or {@code index} is out of bounds, return
+     * {@code null}, else return the element at the specified index.
+     */
+    public static <A> @Nullable A getOrNull(@Nullable List<A> list, int index) {
+        return list == null || list.size() <= index ? null : list.get(index);
+    }
+
+    /**
      * Return a view of the list with all elements except the first. When the
      * size of the list is 0 or 1, an empty list is returned.
      */

@@ -127,8 +127,8 @@ public class PostprocessingGenerator extends TypedValueGenerator {
                         ClassNames.INTEROP, primitiveClassName(toJavaBaseType(t.name())), varName, len, transfer());
             }
 
-            // GArray & GPtrArray
-            else if (listOfNonNull("GLib.Array", "GLib.PtrArray").contains(array.name()) && p.callerAllocates()) {
+            // GArray
+            else if ("GLib.Array".equals(array.name()) && p.callerAllocates()) {
                 stmt.add(marshalNativeToJava(CodeBlock.of("_$LPointer", getName()), false));
             }
 

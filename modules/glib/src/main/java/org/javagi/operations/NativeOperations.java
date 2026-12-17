@@ -23,7 +23,6 @@ import org.gnome.glib.Type;
 import org.gnome.gobject.GObject;
 import org.javagi.base.Filename;
 import org.javagi.base.Proxy;
-import org.javagi.base.TransferOwnership;
 import org.javagi.gobject.BoxedUtil;
 import org.javagi.gobject.annotations.Flags;
 import org.javagi.gobject.types.TypeCache;
@@ -65,13 +64,6 @@ public interface NativeOperations<A> {
 
     /// Free the native memory (or decrease reference count) for a Java object
     void free(@Nullable MemorySegment address);
-
-    default NativeOperations<A> withOwnership(TransferOwnership ownership) {
-        if (this instanceof ManagedOperations<A> mo)
-            return new ManagedOperations<>(mo.getOperations(), ownership);
-        else
-            return new ManagedOperations<>(this, ownership);
-    }
 
     /// Create a NativeOperations instance for the requested type.
     /// The [TypeReference] can be used to specify generic type parameters.

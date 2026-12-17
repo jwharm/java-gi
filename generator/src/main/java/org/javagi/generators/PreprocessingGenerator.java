@@ -113,12 +113,6 @@ public class PreprocessingGenerator extends TypedValueGenerator {
                             MemorySegment.class, getName(), ClassNames.INTEROP, elemSize);
                 }
 
-                // Allocate new GPtrArray
-                else if ("GLib.PtrArray".equals(array.name())) {
-                    builder.addStatement("$T _$LArray = $T.newGPtrArray()",
-                            MemorySegment.class, getName(), ClassNames.INTEROP);
-                }
-
                 // Allocate new GByteArray
                 else if ("GLib.ByteArray".equals(array.name())) {
                     builder.addStatement("$T _$LArray = $T.newGByteArray()",

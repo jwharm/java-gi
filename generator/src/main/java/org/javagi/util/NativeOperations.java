@@ -25,14 +25,18 @@ import org.javagi.javapoet.ClassName;
 import org.javagi.javapoet.CodeBlock;
 import org.javagi.javapoet.ParameterizedTypeName;
 import org.javagi.javapoet.TypeVariableName;
+import org.jspecify.annotations.Nullable;
 
+import static org.javagi.util.CollectionUtils.getOrNull;
+import static org.javagi.util.CollectionUtils.listOfNonNull;
 import static org.javagi.util.Conversions.primitiveClassName;
 
 public class NativeOperations {
-    public static CodeBlock getNativeOperationsConstructor(AnyType anyType) {
+    public static CodeBlock getNativeOperationsConstructor(@Nullable AnyType anyType) {
         return switch (anyType) {
             case Array a -> getNativeOperationsConstructor(a);
             case Type t -> getNativeOperationsConstructor(t);
+            case null -> CodeBlock.of("new $T()", className("PointerOperations")); // unspecified type
         };
     }
 
@@ -55,6 +59,15 @@ public class NativeOperations {
             return CodeBlock.of("new $T()", className("PointerOperations"));
         if ("GLib.Type".equals(type.name()))
             return CodeBlock.of("new $T()", className("TypeOperations"));
+        if (listOfNonNull("GLib.List", "GLib.SList", "GLib.PtrArray").contains(type.name()))
+            return CodeBlock.of("new $T<>($L, $L)",
+                    className(type.name().substring(5) + "Operations"),
+                    getNativeOperationsConstructor(getOrNull(type.anyTypes(), 0)));
+        if ("GLib.HashTable".equals(type.name()))
+            return CodeBlock.of("new $T<>($L, $L)",
+                    className("HashTableOperations"),
+                    getNativeOperationsConstructor(getOrNull(type.anyTypes(), 0)),
+                    getNativeOperationsConstructor(getOrNull(type.anyTypes(), 0)));
 
         RegisteredType target = type.lookup();
         if (target instanceof Enumeration)
