@@ -19,6 +19,8 @@
 
 package org.javagi.gimarshallingtests;
 
+import java.util.List;
+
 import org.gnome.gi.gimarshallingtests.*;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -37,11 +39,11 @@ public class TestObjectSignals {
 
     @Test
     void boxedGPtrArrayUtf8() {
-        String[] strings = {"0", "1", "2"};
+        var strings = List.of("0", "1", "2");
         AtomicInteger count = new AtomicInteger(0);
         obj.onSomeBoxedGptrarrayUtf8(array -> {
             count.incrementAndGet();
-            assertArrayEquals(strings, array);
+            assertIterableEquals(strings, array);
         });
         obj.emitBoxedGptrarrayUtf8();
         assertEquals(1, count.get());
@@ -49,11 +51,11 @@ public class TestObjectSignals {
 
     @Test
     void boxedGPtrArrayUtf8Container() {
-        String[] strings = {"0", "1", "2"};
+        var strings = List.of("0", "1", "2");
         AtomicInteger count = new AtomicInteger(0);
         obj.onSomeBoxedGptrarrayUtf8Container(array -> {
             count.incrementAndGet();
-            assertArrayEquals(strings, array);
+            assertIterableEquals(strings, array);
         });
         obj.emitBoxedGptrarrayUtf8Container();
         assertEquals(1, count.get());
@@ -61,11 +63,11 @@ public class TestObjectSignals {
 
     @Test
     void boxedGPtrArrayUtf8Full() {
-        String[] strings = {"0", "1", "2"};
+        var strings = List.of("0", "1", "2");
         AtomicInteger count = new AtomicInteger(0);
         obj.onSomeBoxedGptrarrayUtf8Full(array -> {
             count.incrementAndGet();
-            assertArrayEquals(strings, array);
+            assertIterableEquals(strings, array);
         });
         obj.emitBoxedGptrarrayUtf8Full();
         assertEquals(1, count.get());
@@ -76,10 +78,10 @@ public class TestObjectSignals {
         AtomicInteger count = new AtomicInteger(0);
         obj.onSomeBoxedGptrarrayBoxedStruct(array -> {
             count.incrementAndGet();
-            assertEquals(3, array.length);
-            assertEquals(42, array[0].readLong());
-            assertEquals(43, array[1].readLong());
-            assertEquals(44, array[2].readLong());
+            assertEquals(3, array.size());
+            assertEquals(42, array.get(0).readLong());
+            assertEquals(43, array.get(1).readLong());
+            assertEquals(44, array.get(2).readLong());
         });
         obj.emitBoxedGptrarrayBoxedStruct();
         assertEquals(1, count.get());
@@ -90,10 +92,10 @@ public class TestObjectSignals {
         AtomicInteger count = new AtomicInteger(0);
         obj.onSomeBoxedGptrarrayBoxedStructContainer(array -> {
             count.incrementAndGet();
-            assertEquals(3, array.length);
-            assertEquals(42, array[0].readLong());
-            assertEquals(43, array[1].readLong());
-            assertEquals(44, array[2].readLong());
+            assertEquals(3, array.size());
+            assertEquals(42, array.get(0).readLong());
+            assertEquals(43, array.get(1).readLong());
+            assertEquals(44, array.get(2).readLong());
         });
         obj.emitBoxedGptrarrayBoxedStructContainer();
         assertEquals(1, count.get());
@@ -104,10 +106,10 @@ public class TestObjectSignals {
         AtomicInteger count = new AtomicInteger(0);
         obj.onSomeBoxedGptrarrayBoxedStructFull(array -> {
             count.incrementAndGet();
-            assertEquals(3, array.length);
-            assertEquals(42, array[0].readLong());
-            assertEquals(43, array[1].readLong());
-            assertEquals(44, array[2].readLong());
+            assertEquals(3, array.size());
+            assertEquals(42, array.get(0).readLong());
+            assertEquals(43, array.get(1).readLong());
+            assertEquals(44, array.get(2).readLong());
         });
         obj.emitBoxedGptrarrayBoxedStructFull();
         assertEquals(1, count.get());

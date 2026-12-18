@@ -24,6 +24,7 @@ import org.gnome.gi.regress.TestObj;
 import org.gnome.gi.regress.TestSubObj;
 import org.gnome.glib.HashTable;
 import org.gnome.glib.List;
+import org.gnome.glib.PtrArray;
 import org.gnome.gobject.GObject;
 import org.gnome.gobject.InitiallyUnowned;
 import org.javagi.base.TransferOwnership;
@@ -94,16 +95,14 @@ public class TestObjectProperties {
     @Test
     @Disabled("Property of GPtrArray of utf-8 elements is not supported")
     void pointerArray() {
-        // TestObj.Builder.setPptrarray() initializes the GValue as a STRV type.
-        // This is not correct, it should be a gpointer type.
-        String[] array = new String[] {"a", "b", "c"};
+        var array = new PtrArray<>(java.util.List.of("0", "1", "2"));
 
         var object = TestObj.builder()
                 .setPptrarray(array)
                 .build();
 
-        var result = (String[]) object.getProperty("pptrarray");
-        assertArrayEquals(array, result);
+        var result = (PtrArray<String>) object.getProperty("pptrarray");
+        assertIterableEquals(array, result);
     }
 
     @Test

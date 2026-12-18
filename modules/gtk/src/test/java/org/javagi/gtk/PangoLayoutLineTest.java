@@ -45,12 +45,12 @@ public class PangoLayoutLineTest {
         layout.setText(TEST_STR, TEST_LENGTH);
 
         SList<LayoutLine> lines = layout.getLinesReadonly();
-        LayoutLine line = lines.readData();
+        LayoutLine line = lines.getFirst();
         assertNotNull(line);
 
         SList<LayoutRun> runs = line.readRuns();
         assertNotNull(runs);
-        LayoutRun run = runs.readData();
+        LayoutRun run = runs.getFirst();
         assertNotNull(run);
         Item item = run.readItem();
         assertNotNull(item);

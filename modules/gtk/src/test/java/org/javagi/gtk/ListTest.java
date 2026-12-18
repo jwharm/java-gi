@@ -50,7 +50,7 @@ public class ListTest {
             group.addWindow(win);
 
         // Check glist size
-        List<Window> glist = group.listWindows().asJavaList();
+        List<Window> glist = group.listWindows();
         assertEquals(10, glist.size());
 
         // Check all elements are in the glist
@@ -76,10 +76,11 @@ public class ListTest {
         iter.next();
         iter.add(newElem);
         iter.next();
+        iter.previous();
         assertEquals(newElem, iter.previous());
 
         // Empty list
-        List<Window> emptyList = new WindowGroup().listWindows().asJavaList();
+        List<Window> emptyList = new WindowGroup().listWindows();
         assertEquals(0, emptyList.size());
         assertTrue(emptyList.isEmpty());
     }
