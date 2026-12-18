@@ -97,6 +97,10 @@ class TypedValueGenerator {
             if (rv.anyType() instanceof Type t && t.isMemorySegment())
                 return false;
 
+            // An empty GList/GSlist is NULL, but we return an empty Java list.
+            if (listOfNonNull("GLib.List", "GLib.SList").contains(rv.anyType().name()))
+                return false;
+
             if (rv.nullable())
                 return true;
         }
