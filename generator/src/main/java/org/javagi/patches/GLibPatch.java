@@ -111,7 +111,8 @@ public class GLibPatch implements Patch {
     @Override
     public GirElement patchElement(GirElement element, String namespace) {
         // GPtrArray is an <array> in GIR, but in Java-GI it's an ordinary class.
-        if (element instanceof Array array && listOfNonNull("GPtrArray*", "GPtrArray**").contains(array.cType()))
+        if (element instanceof Array array &&
+                ("GLib.PtrArray".equals(array.name()) || listOfNonNull("GPtrArray", "GPtrArray*", "GPtrArray**").contains(array.cType())))
             return new Type(array.attributes(), array.children());
 
         if (!"GLib".equals(namespace))
