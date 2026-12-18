@@ -32,6 +32,7 @@ import org.javagi.base.Out;
 import org.javagi.base.TransferOwnership;
 import org.javagi.interop.Interop;
 import org.javagi.operations.NativeOperations;
+import org.javagi.operations.NullOperations;
 import org.jspecify.annotations.Nullable;
 
 import static java.lang.foreign.MemorySegment.NULL;
@@ -168,6 +169,29 @@ public class HashTable<T, U> extends AbstractMap<@Nullable T, @Nullable U> {
             CLEANER.register(this, new HashTableCleaner(hashTable));
 
         return hashTable;
+    }
+
+    /// Allocate and return a native GHashTable, assuming that no ownership
+    /// is transferred.
+    ///
+    /// @return the memory address of the GHashTable
+    public MemorySegment allocate() {
+        // Create NativeOperations instances by looking at the classes of the
+        // map keys and values.
+        NativeOperations<T> operationsT = new NullOperations<>();
+        NativeOperations<U> operationsU = new NullOperations<>();
+        for (var entry : hashMap.entrySet()) {
+            var key = entry.getKey();
+            var value = entry.getValue();
+            if (key != null) {
+                operationsT = NativeOperations.createFor(key.getClass());
+                if (value != null) {
+                    operationsU = NativeOperations.createFor(value.getClass());
+                    break;
+                }
+            }
+        }
+        return allocate(operationsT, operationsU, NONE);
     }
 
     // g_hash_table_iter_init

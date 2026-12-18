@@ -35,6 +35,7 @@ import org.javagi.base.*;
 import org.javagi.base.TransferOwnership;
 import org.javagi.interop.Interop;
 import org.javagi.operations.NativeOperations;
+import org.javagi.operations.NullOperations;
 import org.jspecify.annotations.Nullable;
 
 import static java.lang.foreign.MemorySegment.NULL;
@@ -119,6 +120,23 @@ public class PtrArray<T> extends AbstractList<T> {
             CLEANER.register(this, new PtrArrayCleaner(gPtrArray));
 
         return gPtrArray;
+    }
+
+    /// Allocate and return a native GPtrArray, assuming that no ownership
+    /// is transferred.
+    ///
+    /// @return the memory address of the GPtrArray
+    public MemorySegment allocate() {
+        // Create a NativeOperations instance by looking at the class of the
+        // list elements.
+        NativeOperations<T> operations = new NullOperations<>();
+        for (T t : arrayList) {
+            if (t != null) {
+                operations = NativeOperations.createFor(t.getClass());
+                break;
+            }
+        }
+        return allocate(operations, NONE);
     }
 
     @Override

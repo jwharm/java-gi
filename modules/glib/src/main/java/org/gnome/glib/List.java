@@ -22,6 +22,7 @@ package org.gnome.glib;
 import org.javagi.base.*;
 import org.javagi.interop.Interop;
 import org.javagi.operations.NativeOperations;
+import org.javagi.operations.NullOperations;
 import org.jspecify.annotations.Nullable;
 
 import javax.annotation.processing.Generated;
@@ -122,6 +123,24 @@ public class List<T> extends AbstractList<@Nullable T> {
             CLEANER.register(this, new ListCleaner<>(address));
 
         return address;
+    }
+
+    /// Allocate and return a native GList, assuming that no ownership
+    /// is transferred.
+    ///
+    /// @return the memory address of the first GList node, or
+    ///         [MemorySegment#NULL] when the list is empty.
+    public MemorySegment allocate() {
+        // Create a NativeOperations instance by looking at the class of the
+        // list elements.
+        NativeOperations<T> operations = new NullOperations<>();
+        for (T t : arrayList) {
+            if (t != null) {
+                operations = NativeOperations.createFor(t.getClass());
+                break;
+            }
+        }
+        return allocate(operations, NONE);
     }
 
     @Override
