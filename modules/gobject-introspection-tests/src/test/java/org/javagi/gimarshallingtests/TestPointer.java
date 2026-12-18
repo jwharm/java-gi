@@ -35,8 +35,8 @@ public class TestPointer {
             assertEquals(pointer, pointerInReturn(pointer));
         }
 
-        assertNull(pointerInReturn(MemorySegment.NULL));
+        assertEquals(MemorySegment.NULL, pointerInReturn(MemorySegment.NULL));
 
-        assertNull(pointerInReturn(null));
+        assertEquals(MemorySegment.NULL, pointerInReturn(null));
     }
 }
