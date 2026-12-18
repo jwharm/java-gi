@@ -25,6 +25,7 @@ import java.lang.foreign.MemoryLayout;
 import java.lang.foreign.MemorySegment;
 import java.lang.foreign.ValueLayout;
 import java.lang.invoke.MethodHandle;
+import java.lang.ref.Cleaner;
 import java.util.*;
 import org.javagi.base.ExceptionHandler;
 import org.javagi.base.Out;
@@ -42,6 +43,13 @@ public class HashTable<T, U> extends AbstractMap<@Nullable T, @Nullable U> {
         GLib.javagi$ensureInitialized();
     }
 
+    private record HashTableCleaner(MemorySegment address) implements Runnable {
+        public void run() {
+            unref(address);
+        }
+    }
+
+    private final static Cleaner CLEANER = Cleaner.create();
     private final HashMap<@Nullable T, @Nullable U> hashMap = new HashMap<>();
 
     /// Create a Java Map for the provided GHashTable memory address.
@@ -155,6 +163,10 @@ public class HashTable<T, U> extends AbstractMap<@Nullable T, @Nullable U> {
         MemorySegment hashTable = newFull(operationsT, operationsU);
         for (Map.Entry<T, U> entry : hashMap.entrySet())
             insert(hashTable, operationsT, operationsU, ownership, entry.getKey(), entry.getValue());
+
+        if (ownership != FULL)
+            CLEANER.register(this, new HashTableCleaner(hashTable));
+
         return hashTable;
     }
 

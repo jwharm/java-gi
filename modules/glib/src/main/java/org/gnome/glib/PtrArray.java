@@ -25,6 +25,7 @@ import java.lang.foreign.MemorySegment;
 import java.lang.foreign.ValueLayout;
 import java.lang.invoke.MethodHandle;
 import java.lang.invoke.VarHandle;
+import java.lang.ref.Cleaner;
 import java.util.AbstractList;
 import java.util.ArrayList;
 import java.util.Collection;
@@ -46,6 +47,13 @@ public class PtrArray<T> extends AbstractList<T> {
         GLib.javagi$ensureInitialized();
     }
 
+    private record PtrArrayCleaner(MemorySegment address) implements Runnable {
+        public void run() {
+            unref(address);
+        }
+    }
+
+    private final static Cleaner CLEANER = Cleaner.create();
     private final ArrayList<@Nullable T> arrayList = new ArrayList<>();
 
     /// Create a PtrArray proxy instance for the provided memory address.
@@ -54,7 +62,7 @@ public class PtrArray<T> extends AbstractList<T> {
     /// @param operations native operations for the keys
     public PtrArray(MemorySegment address, NativeOperations<T> operations, TransferOwnership ownership) {
         if (address.equals(NULL))
-            return;
+            throw new NullPointerException("Cannot construct PtrArray for NULL pointer");
 
         MemorySegment gPtrArray = Interop.reinterpret(address, getMemoryLayout().byteSize());
         MemorySegment pdata = readPdata(gPtrArray);
@@ -103,13 +111,13 @@ public class PtrArray<T> extends AbstractList<T> {
     /// @param ownership  specifies how ownership is transferred
     /// @return the memory address of the GPtrArray
     public MemorySegment allocate(NativeOperations<T> operations, TransferOwnership ownership) {
-        if (arrayList.isEmpty())
-            return NULL;
-
         MemorySegment gPtrArray = newWithFreeFunc(Interop.getFreeFunc(operations));
-        setSize(gPtrArray, arrayList.size());
         for (T element : arrayList)
             add(gPtrArray, element, operations, ownership);
+
+        if (ownership != FULL)
+            CLEANER.register(this, new PtrArrayCleaner(gPtrArray));
+
         return gPtrArray;
     }
 
@@ -185,17 +193,6 @@ public class PtrArray<T> extends AbstractList<T> {
         }
     }
 
-    // g_ptr_array_set_size
-    private void setSize(MemorySegment address, int length) {
-        try {
-            NativeHandles.g_ptr_array_set_size.invokeExact(address, length);
-        } catch (Throwable _err) {
-            throw new AssertionError(_err);
-        } finally {
-            ExceptionHandler.propagateExceptions();
-        }
-    }
-
     // g_ptr_array_unref
     private static void unref(MemorySegment address) {
         try {
@@ -213,10 +210,6 @@ public class PtrArray<T> extends AbstractList<T> {
         static final MethodHandle g_ptr_array_new_with_free_func = Interop.downcallHandle(
                 "g_ptr_array_new_with_free_func", FunctionDescriptor.of(ValueLayout.ADDRESS,
                 ValueLayout.ADDRESS), false);
-
-        static final MethodHandle g_ptr_array_set_size = Interop.downcallHandle(
-                "g_ptr_array_set_size", FunctionDescriptor.ofVoid(ValueLayout.ADDRESS,
-                ValueLayout.JAVA_INT), false);
 
         static final MethodHandle g_ptr_array_unref = Interop.downcallHandle("g_ptr_array_unref",
                 FunctionDescriptor.ofVoid(ValueLayout.ADDRESS), false);

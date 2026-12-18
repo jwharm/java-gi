@@ -42,6 +42,19 @@ public class List<T> extends AbstractList<@Nullable T> {
         GLib.javagi$ensureInitialized();
     }
 
+    private record ListCleaner<T> (MemorySegment list) implements Runnable {
+        public void run() {
+            ListNode<T> node = new ListNode<>(list);
+            node.free();
+        }
+    }
+
+    private record ElementCleaner<T> (MemorySegment data, NativeOperations<T> operations) implements Runnable {
+        public void run() {
+            operations.free(data);
+        }
+    }
+
     private final static Cleaner CLEANER = Cleaner.create();
     private final ArrayList<@Nullable T> arrayList = new ArrayList<>();
 
@@ -90,38 +103,25 @@ public class List<T> extends AbstractList<@Nullable T> {
         if (arrayList.isEmpty())
             return NULL;
 
-        ListNode<T> node = ListNode.alloc(operations);
-        node.writeData(arrayList.getFirst(), operations, ownership);
-        MemorySegment address = node.handle();
+        MemorySegment address = NULL;
+        ListNode<T> node = null;
+        ListNode<T> prev;
 
-        for (T data : arrayList) {
-            ListNode<T> newNode = ListNode.alloc(operations);
-            node.writeNext(newNode);
-            newNode.writePrev(node);
-            newNode.writeData(data, operations, ownership);
-            node = newNode;
+        for (T t : arrayList) {
+            prev = node;
+            node = ListNode.alloc(operations);
+            node.writeData(t, operations, ownership);
+            node.writePrev(prev);
+            if (prev == null)
+                address = node.handle();
+            else
+                prev.writeNext(node);
         }
 
-        CLEANER.register(this, new State<>(address, operations, ownership));
+        if (ownership == NONE || ownership == ELEMENTS)
+            CLEANER.register(this, new ListCleaner<>(address));
+
         return address;
-    }
-
-    private record State<T> (MemorySegment address, NativeOperations<T> operations, TransferOwnership ownership)
-            implements Runnable {
-        public void run() {
-            if (ownership == NONE || ownership == CONTAINER) {
-                ListNode<T> node = new ListNode<>(address);
-                while (node != null) {
-                    node.freeData(operations, ownership);
-                    node = node.readNext();
-                }
-            }
-
-            if (ownership == NONE || ownership == ELEMENTS) {
-                ListNode<T> node = new ListNode<>(address);
-                node.free();
-            }
-        }
     }
 
     @Override
@@ -212,12 +212,15 @@ public class List<T> extends AbstractList<@Nullable T> {
         /// @param data The new value for the field `data`
         ///
         public void writeData(@Nullable T data, NativeOperations<T> operations, TransferOwnership ownership) {
-            if (data == null)
+            if (data == null) {
                 NativeHandles.data.set(handle(), 0, NULL);
-            else if (ownership == FULL || ownership == ELEMENTS)
+            } else if (ownership == FULL || ownership == ELEMENTS) {
                 NativeHandles.data.set(handle(), 0, operations.copy(data));
-            else
-                NativeHandles.data.set(handle(), 0, operations.write(data));
+            } else {
+                MemorySegment pointer = operations.write(data);
+                NativeHandles.data.set(handle(), 0, pointer);
+                CLEANER.register(this, new ElementCleaner<>(pointer, operations));
+            }
         }
 
         ///

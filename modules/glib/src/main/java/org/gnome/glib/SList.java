@@ -42,6 +42,19 @@ public class SList<T> extends AbstractList<@Nullable T> {
         GLib.javagi$ensureInitialized();
     }
 
+    private record SListCleaner<T> (MemorySegment slist) implements Runnable {
+        public void run() {
+            SListNode<T> node = new SListNode<>(slist);
+            node.free();
+        }
+    }
+
+    private record ElementCleaner<T> (MemorySegment data, NativeOperations<T> operations) implements Runnable {
+        public void run() {
+            operations.free(data);
+        }
+    }
+
     private final static Cleaner CLEANER = Cleaner.create();
     private final ArrayList<@Nullable T> arrayList = new ArrayList<>();
 
@@ -88,37 +101,24 @@ public class SList<T> extends AbstractList<@Nullable T> {
         if (arrayList.isEmpty())
             return NULL;
 
-        SListNode<T> node = SListNode.alloc(operations);
-        node.writeData(getFirst(), operations, ownership);
-        MemorySegment address = node.handle();
+        MemorySegment address = NULL;
+        SListNode<T> node = null;
+        SListNode<T> prev;
 
-        for (T data : arrayList) {
-            SListNode<T> newNode = SListNode.alloc(operations);
-            node.writeNext(newNode);
-            newNode.writeData(data, operations, ownership);
-            node = newNode;
+        for (T t : arrayList) {
+            prev = node;
+            node = SListNode.alloc(operations);
+            node.writeData(t, operations, ownership);
+            if (prev == null)
+                address = node.handle();
+            else
+                prev.writeNext(node);
         }
 
-        CLEANER.register(this, new State<>(address, operations, ownership));
+        if (ownership == NONE || ownership == ELEMENTS)
+            CLEANER.register(this, new SListCleaner<>(address));
+
         return address;
-    }
-
-    private record State<T> (MemorySegment address, NativeOperations<T> operations, TransferOwnership ownership)
-            implements Runnable {
-        public void run() {
-            if (ownership == NONE || ownership == CONTAINER) {
-                SListNode<T> node = new SListNode<>(address);
-                while (node != null) {
-                    node.freeData(operations, ownership);
-                    node = node.readNext();
-                }
-            }
-
-            if (ownership == NONE || ownership == ELEMENTS) {
-                SListNode<T> node = new SListNode<>(address);
-                node.free();
-            }
-        }
     }
 
     @Override
@@ -209,12 +209,15 @@ public class SList<T> extends AbstractList<@Nullable T> {
         /// @param data The new value for the field `data`
         ///
         public void writeData(@Nullable T data, NativeOperations<T> operations, TransferOwnership ownership) {
-            if (data == null)
+            if (data == null) {
                 NativeHandles.data.set(handle(), 0, NULL);
-            else if (ownership == FULL || ownership == ELEMENTS)
+            } else if (ownership == FULL || ownership == ELEMENTS) {
                 NativeHandles.data.set(handle(), 0, operations.copy(data));
-            else
-                NativeHandles.data.set(handle(), 0, operations.write(data));
+            } else {
+                MemorySegment pointer = operations.write(data);
+                NativeHandles.data.set(handle(), 0, pointer);
+                CLEANER.register(this, new ElementCleaner<>(pointer, operations));
+            }
         }
 
         ///
