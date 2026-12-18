@@ -175,17 +175,12 @@ public class PreprocessingGenerator extends TypedValueGenerator {
             }
 
             // Out-parameters with a pointer
-            else if (type != null && type.cType().endsWith("**")) {
+            else if (p.direction() != Direction.INOUT && type != null && type.cType().endsWith("**")) {
                 builder.addStatement("$T _$LPointer = _arena.allocate($T.ADDRESS)",
                         MemorySegment.class, getName(), ValueLayout.class);
             }
 
-            /*
-             * All other cases:
-             * Allocate a memory segment with the parameter's input value.
-             * We do this for both "inout" and "out" parameters, even
-             * though it should only be required for "inout".
-             */
+            // All other cases: Allocate a memory segment with the parameter's input value.
             else {
 
                 // Handle an Out<> parameter with a primitive type
@@ -217,7 +212,12 @@ public class PreprocessingGenerator extends TypedValueGenerator {
                         identifier += ".get()";
                         nullCheck += " && " + identifier + " != null";
                     }
-                    CodeBlock valueLayout = getMemoryLayout(type);
+
+                    CodeBlock valueLayout;
+                    if (type != null && type.cType().endsWith("**"))
+                        valueLayout = CodeBlock.of("$T.ADDRESS", ValueLayout.class);
+                    else
+                        valueLayout = getMemoryLayout(type);
 
                     builder.addStatement("$T _$LPointer = _arena.allocate($Z$L)",
                             MemorySegment.class, getName(), valueLayout);
@@ -234,7 +234,7 @@ public class PreprocessingGenerator extends TypedValueGenerator {
                                     getName(), ValueLayout.class, ClassNames.BOXED_UTIL, target.typeName(), v.anyType().typeName());
 
                         // Call the copy-function
-                        else if (copyFunc != null)
+                        else if (copyFunc != null && !target.customJava())
                             builder.addStatement("_$1LPointer.set($2T.ADDRESS, 0, $1L.get().$3L().handle())",
                                     getName(), ValueLayout.class, toJavaIdentifier(copyFunc.name()));
 
