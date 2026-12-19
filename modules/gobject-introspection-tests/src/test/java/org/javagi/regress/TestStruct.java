@@ -79,7 +79,7 @@ public class TestStruct {
     @Test
     void structWithArrays() {
         var structArray = new TestStructA[] {new TestStructA(), new TestStructA()};
-        var objArray = new TestObj[] {new TestObj(), new TestObj()};
+        var objArray = new TestObj[] {new TestObj(), new TestObj(), new TestObj()};
         var objPtrArray = new PtrArray<>(java.util.List.of(new TestObj(), new TestObj(), new TestObj()));
         var objList = new List<>(java.util.List.of(new TestObj(), new TestObj(), new TestObj(), new TestObj()));
         var struct = new TestStructD(structArray, objArray, objArray[0], objList, objPtrArray);
