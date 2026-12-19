@@ -203,13 +203,8 @@ public class RecordGenerator extends RegisteredTypeGenerator {
              * Check for "cb.parameters() != null" because some callbacks are
              * incompletely specified in the gir data. Example: Gio FileIface
              * callback field "_query_settable_attributes_async"
-             *
-             * Also check if this method is actually overridable:
-             * virtual-methods in interfaces are only generated in Java when
-             * there's a method too. It doesn't make sense to generate all the
-             * overriding code when the method itself isn't there anyway.
              */
-            if (cb.parameters() != null && overridable(f)) {
+            if (cb.parameters() != null) {
                 builder.addField(FieldSpec.builder(
                                 nullable(java.lang.reflect.Method.class), "_" + generator.getName() + "Method",
                                 Modifier.PRIVATE)
@@ -246,14 +241,6 @@ public class RecordGenerator extends RegisteredTypeGenerator {
         else if (cb == null || outerClass == null)
             // Generate write/override method for a pointer or primitive value
             builder.addMethod(generator.generateWriteMethod());
-    }
-
-    private boolean overridable(Field f) {
-        if (outerClass instanceof Interface i) {
-            return i.methods().stream().anyMatch(vm -> vm.name().equals(f.name()));
-        } else {
-            return true;
-        }
     }
 
     private MethodSpec constructor(boolean arenaParameter) {
