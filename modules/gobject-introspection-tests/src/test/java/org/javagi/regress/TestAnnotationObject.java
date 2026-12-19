@@ -51,7 +51,7 @@ public class TestAnnotationObject {
 
     @Test
     void callbackProperty() {
-        assertNull(o.getProperty("function-property"));
+        assertEquals(MemorySegment.NULL, o.getProperty("function-property"));
         o.setProperty("function-property", (Object) null);
 
         // We have to handle the lifetime of the callback manually
