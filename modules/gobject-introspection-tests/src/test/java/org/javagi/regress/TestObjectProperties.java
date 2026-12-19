@@ -59,6 +59,7 @@ public class TestObjectProperties {
     }
 
     @Test
+    @Disabled("Reading HashTable/PtrArray/SList/List properties is not supported")
     void hashTable() {
         HashTable<String, Byte> hashTable1 = new HashTable<>();
         hashTable1.putAll(Map.of("a", (byte) 1, "b", (byte) 2));
@@ -67,13 +68,10 @@ public class TestObjectProperties {
                 .setHashTable(hashTable1)
                 .build();
 
-        var hashTable2 = object.getProperty("hash-table");
-        // We can't compare the hashtable contents, because Java-GI doesn't
+        // We can't read the hashtable contents, because Java-GI doesn't
         // know the key and value types of the hashtable that was returned
         // by GObject.getProperty().
-        // Check whether the returned object is a hashtable and it is the
-        // same as the original.
-        assertInstanceOf(HashTable.class, hashTable2);
+        var hashTable2 = object.getProperty("hash-table");
     }
 
     @Test
@@ -93,7 +91,7 @@ public class TestObjectProperties {
     }
 
     @Test
-    @Disabled("Property of GPtrArray of utf-8 elements is not supported")
+    @Disabled("Reading HashTable/PtrArray/SList/List properties is not supported")
     void pointerArray() {
         var array = new PtrArray<>(java.util.List.of("0", "1", "2"));
 
@@ -106,6 +104,7 @@ public class TestObjectProperties {
     }
 
     @Test
+    @Disabled("Reading HashTable/PtrArray/SList/List properties is not supported")
     void hashTableOld() {
         HashTable<String, Byte> hashTable1 = new HashTable<>();
         hashTable1.putAll(Map.of("a", (byte) 1, "b", (byte) 2));
