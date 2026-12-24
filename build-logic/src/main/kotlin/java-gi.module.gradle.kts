@@ -1,5 +1,3 @@
-import org.apache.tools.ant.taskdefs.condition.Os
-
 /*
  * Common build settings for Java-GI modules:
  *
@@ -76,18 +74,19 @@ tasks.withType<Test>().configureEach {
     dependsOn(ext.tasks.named("mesonBuild"))
 
     // Configure library path for macOS (Homebrew) and set MacOS-specific JVM parameter
-    if (Os.isFamily(Os.FAMILY_MAC)) {
+    val os = System.getProperty("os.name").lowercase()
+    if (os.contains("mac")) {
         jvmArgs("-Djava.library.path=$mesonBuildDir:/opt/homebrew/lib")
         jvmArgs("-XstartOnFirstThread")
     }
 
     // Configure library path for Arch, Fedora and Debian/Ubuntu
-    else if (Os.isFamily(Os.FAMILY_UNIX)) {
+    else if (os.contains("linux")) {
         jvmArgs("-Djava.library.path=$mesonBuildDir:/usr/lib64:/lib64:/lib:/usr/lib:/lib/x86_64-linux-gnu")
     }
 
     // Configure library path for Windows (MSYS2)
-    else if (Os.isFamily(Os.FAMILY_WINDOWS)) {
+    else if (os.contains("win")) {
         jvmArgs("-Djava.library.path=$mesonBuildDir;C:/msys64/mingw64/bin")
     }
 
