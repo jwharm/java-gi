@@ -353,7 +353,7 @@ public class PreprocessingGenerator extends TypedValueGenerator {
                    .endControlFlow();
         }
 
-        if (target != null
+        else if (target != null
                 && !(target instanceof Alias a && a.isValueWrapper())
                 && !(target instanceof EnumType)
                 && !target.checkIsGBytes()
