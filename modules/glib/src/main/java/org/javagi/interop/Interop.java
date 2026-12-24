@@ -417,7 +417,7 @@ public class Interop {
             return NULL;
 
         byte[] bytes = string.getBytes(StandardCharsets.UTF_8);
-        MemorySegment segment = GLib.malloc0(bytes.length + 1);
+        MemorySegment segment = GLib.tryMalloc0(bytes.length + 1);
         if (segment == null)
             throw new AssertionError("g_malloc() returned null");
 
@@ -905,25 +905,20 @@ public class Interop {
      * @param  address  address of the memory segment
      * @param  length   length of the array
      * @param  transfer ownership transfer
-     * @return array of pointers
+     * @return array of pointers, i.e. a MemorySegment with size {@code length}
      */
-    public static MemorySegment @Nullable [] getAddressArray(
-            MemorySegment address, int length, TransferOwnership transfer) {
+    public static MemorySegment getAddressArray(MemorySegment address, int length, TransferOwnership transfer) {
         if (NULL.equals(address))
-            return null;
+            return NULL;
 
         long size = ADDRESS.byteSize();
         MemorySegment array = reinterpret(address, size * length);
         requireNonNull(array);
 
-        MemorySegment[] result = new MemorySegment[length];
-        for (int i = 0; i < length; i++)
-            result[i] = array.getAtIndex(ADDRESS, i);
-
         if (transfer != NONE)
             GLib.free(address);
 
-        return result;
+        return array;
     }
 
     /**
@@ -1923,6 +1918,18 @@ public class Interop {
             memorySegment.setAtIndex(ADDRESS, array.length, NULL);
 
         return memorySegment;
+    }
+
+    /**
+     * This is a no-op, but it simplifies the code generator to have it.
+     *
+     * @param  array          array of MemorySegments
+     * @param  zeroTerminated whether to add a {@code NULL} to the array
+     * @param  alloc          the segment allocator for memory allocation
+     * @return the memory segment of the native array
+     */
+    public static MemorySegment allocate(@Nullable MemorySegment array, boolean zeroTerminated, SegmentAllocator alloc) {
+        return array == null ? NULL : array;
     }
 
     /**

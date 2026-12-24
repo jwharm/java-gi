@@ -37,17 +37,34 @@ public final class Array extends GirElement implements AnyType {
 
     @Override
     public TypeName typeName() {
-        return ArrayTypeName.of(anyType().typeName());
+        if (isPointerArray())
+            return anyType().typeName();
+        else
+            return ArrayTypeName.of(anyType().typeName());
     }
 
     @Override
     public TypeName nullableAnnotatedTypeName() {
-        return nullable(ArrayTypeName.of(anyType().nullableAnnotatedTypeName()));
+        if (isPointerArray())
+            return nullable(anyType().typeName());
+        else
+            return nullable(ArrayTypeName.of(anyType().nullableAnnotatedTypeName()));
     }
 
     @Override
     public boolean isFilename(){
         return anyType().isFilename();
+    }
+
+    /**
+     * Check whether this is an array of raw pointers. In that case the Java
+     * type is MemorySegment, not MemorySegment[].
+     */
+    public boolean isPointerArray() {
+        return switch(anyType()) {
+            case Array a -> a.isPointerArray();
+            case Type t -> t.isMemorySegment();
+        };
     }
 
     public boolean zeroTerminated() {
