@@ -19,10 +19,7 @@
 
 package org.javagi.generators;
 
-import org.javagi.javapoet.CodeBlock;
-import org.javagi.javapoet.MethodSpec;
-import org.javagi.javapoet.TypeName;
-import org.javagi.javapoet.TypeSpec;
+import org.javagi.javapoet.*;
 import org.javagi.configuration.ClassNames;
 import org.javagi.util.GeneratedAnnotationBuilder;
 import org.javagi.gir.*;
@@ -72,6 +69,13 @@ public class ClosureGenerator {
         if (closure.hasLong())
             builder.addMethod(generateUpcallMethod(name, "upcall_w64", "run", true));
 
+        if (closure instanceof Callback cb) {
+            if (cb.generic() > 0)
+                builder.addTypeVariable(ClassNames.GENERIC_T);
+            if (cb.generic() == 2)
+                builder.addTypeVariable(ClassNames.GENERIC_U);
+        }
+
         if (closure.deprecated())
             builder.addAnnotation(Deprecated.class);
 
@@ -90,9 +94,12 @@ public class ClosureGenerator {
     }
 
     MethodSpec generateRunMethod() {
+        var returnValueGenerator = new TypedValueGenerator(returnValue);
+        returnValueGenerator.useGenericType(closure instanceof Callback cb && cb.generic() > 0);
+
         MethodSpec.Builder run = MethodSpec.methodBuilder("run")
                 .addModifiers(Modifier.PUBLIC, Modifier.ABSTRACT)
-                .returns(new TypedValueGenerator(returnValue).getType());
+                .returns(returnValueGenerator.getType());
 
         if (closure.deprecated())
             run.addAnnotation(Deprecated.class);
@@ -101,18 +108,25 @@ public class ClosureGenerator {
         if (closure.throws_())
             run.addException(ClassNames.GERROR_EXCEPTION);
 
-        generator.generateMethodParameters(run, false, true);
+        generator.generateMethodParameters(run, true);
         return run.build();
     }
 
     MethodSpec generateUpcallMethod(String methodName, String name, String methodToInvoke, boolean longAsInt) {
-        boolean returnsVoid = returnValue.anyType().isVoid();
+        MethodSpec.Builder upcall = MethodSpec.methodBuilder(name);
 
-        // Method name and return type
-        MethodSpec.Builder upcall = MethodSpec.methodBuilder(name)
-                .returns(returnsVoid
-                        ? TypeName.VOID
-                        : getCarrierTypeName(returnValue.anyType(), longAsInt));
+        // Type variable <M extends GObject & {Interface}>
+        if (returnValue.anyType() instanceof Type t && t.requiresTypeVariableForInterface())
+            generator.generateTypeVariableForInterface(upcall, t);
+
+        // Method return type
+        boolean returnsVoid = returnValue.anyType().isVoid();
+        if (returnsVoid)
+            upcall.returns(TypeName.VOID);
+        else if (returnValue.anyType() instanceof Type t && t.typeVariable() instanceof String tv)
+            upcall.returns(TypeVariableName.get(tv));
+        else
+            upcall.returns(getCarrierTypeName(returnValue.anyType(), longAsInt));
 
         // Javadoc
         if (methodToInvoke.equals("run"))
@@ -126,6 +140,16 @@ public class ClosureGenerator {
             upcall.addModifiers(Modifier.PUBLIC, Modifier.DEFAULT);
         else
             upcall.addModifiers(Modifier.PRIVATE);
+
+        // Generic type
+        if (closure instanceof Callback cb && cb.generic() > 0) {
+            TypeName operationsT = ParameterizedTypeName.get(ClassNames.NATIVE_OPERATIONS, ClassNames.GENERIC_T);
+            upcall.addParameter(operationsT, "_operationsT");
+            if (cb.generic() == 2) {
+                TypeName operationsU = ParameterizedTypeName.get(ClassNames.NATIVE_OPERATIONS, ClassNames.GENERIC_U);
+                upcall.addParameter(operationsU, "_operationsU");
+            }
+        }
 
         // Add source parameter to signal callback method
         if (closure instanceof Signal signal) {
@@ -178,12 +202,15 @@ public class ClosureGenerator {
         CodeBlock.Builder invoke = CodeBlock.builder();
         if (!returnsVoid) {
             invoke.add("var _result = ");
-            if (methodToInvoke.endsWith("invoke"))
-                invoke.add("($T) ", new TypedValueGenerator(returnValue).getType());
+            if (methodToInvoke.endsWith("invoke")) {
+                var returnValueGenerator = new TypedValueGenerator(returnValue);
+                returnValueGenerator.useGenericType(closure instanceof Callback cb && cb.generic() > 0);
+                invoke.add("($T) ", returnValueGenerator.getType());
+            }
         }
         invoke.add(methodToInvoke)
               .add("(")
-              .add(marshalParameters(methodToInvoke, longAsInt))
+              .add(marshalParameters(upcall, methodToInvoke, longAsInt))
               .add(")");
         upcall.addStatement(invoke.build());
 
@@ -256,7 +283,7 @@ public class ClosureGenerator {
                 || p.isArrayLengthParameter();
     }
 
-    private CodeBlock marshalParameters(String methodToInvoke, boolean longAsInt) {
+    private CodeBlock marshalParameters(MethodSpec.Builder upcallBuilder, String methodToInvoke, boolean longAsInt) {
         CodeBlock.Builder stmt = CodeBlock.builder();
 
         if (closure.parameters() == null)
@@ -276,6 +303,9 @@ public class ClosureGenerator {
 
             if (isHiddenParameter(p))
                 continue;
+
+            if (p.anyType() instanceof Type t && t.requiresTypeVariableForInterface())
+                generator.generateTypeVariableForInterface(upcallBuilder, t);
 
             if (first)
                 first = false;
@@ -304,6 +334,14 @@ public class ClosureGenerator {
             if (closure instanceof Callback cb && "GInstanceInitFunc".equals(cb.cType()) && "instance".equals(p.name())) {
                 stmt.add("$T.getForInstanceInit(instance, gClass)", ClassNames.INSTANCE_CACHE);
                 continue;
+            }
+
+            if (p.anyType() instanceof Type t) {
+                if (t.typeVariable() instanceof String tv) {
+                    stmt.add("_operations$L.read($L)", tv, toJavaIdentifier(p.name()));
+                    continue;
+                } else if (t.requiresTypeVariableForInterface())
+                    generator.generateTypeVariableForInterface(upcallBuilder, t);
             }
 
             // Invoking a method using reflection calls Method.invoke() which is
@@ -351,18 +389,39 @@ public class ClosureGenerator {
                         @param arena the arena in which the function pointer is allocated
                         @return the native function pointer
                         """)
-                .addModifiers(Modifier.PUBLIC, Modifier.DEFAULT)
-                .addParameter(Arena.class, "arena")
+                .addModifiers(Modifier.PUBLIC, Modifier.DEFAULT);
+
+        // Add class parameters for generic types (if any)
+        if (closure instanceof Callback cb && cb.generic() > 0) {
+            TypeName operationsT = ParameterizedTypeName.get(ClassNames.NATIVE_OPERATIONS, ClassNames.GENERIC_T);
+            spec.addParameter(operationsT, "_operationsT");
+            if (cb.generic() == 2) {
+                TypeName operationsU = ParameterizedTypeName.get(ClassNames.NATIVE_OPERATIONS, ClassNames.GENERIC_U);
+                spec.addParameter(operationsU, "_operationsU");
+            }
+        }
+
+        spec.addParameter(Arena.class, "arena")
                 .returns(MemorySegment.class)
-                .addStatement(generator.generateFunctionDescriptorDeclaration());
+                .addStatement(generator.generateFunctionDescriptorDeclaration())
+                .addStatement(generator.generateMethodTypeDeclaration());
         if (closure.hasLong())
-            spec.addStatement("$T _handle = $T.upcallHandle($T.lookup(), $L.class, $T.longAsInt() ? $S : $S, _fdesc)",
-                    MethodHandle.class, ClassNames.INTEROP, MethodHandles.class, className,
-                    ClassNames.INTEROP, "upcall_w64", "upcall");
+            spec.addStatement("$1T _handle = $2T.upcallHandle($3T.lookup(), $4L.class, $2T.longAsInt() ? $5S : $6S, _mtype)",
+                    MethodHandle.class, ClassNames.INTEROP, MethodHandles.class, className, "upcall_w64", "upcall");
         else
-            spec.addStatement("$T _handle = $T.upcallHandle($T.lookup(), $L.class,  _fdesc)",
-                    MethodHandle.class, ClassNames.INTEROP, MethodHandles.class, className);
-        return spec.addStatement("return $T.nativeLinker().upcallStub(_handle.bindTo(this), _fdesc, arena)",
+            spec.addStatement("$T _handle = $T.upcallHandle($T.lookup(), $L.class, $S, _mtype)",
+                    MethodHandle.class, ClassNames.INTEROP, MethodHandles.class, className, "upcall");
+        spec.addStatement("_handle = _handle.bindTo(this)");
+
+        // Bind parameters for generic type operations (if any)
+        if (closure instanceof Callback cb) {
+            if (cb.generic() > 0)
+                spec.addStatement("_handle = _handle.bindTo(_operationsT)");
+            if (cb.generic() == 2)
+                spec.addStatement("_handle = _handle.bindTo(_operationsU)");
+        }
+
+        return spec.addStatement("return $T.nativeLinker().upcallStub(_handle, _fdesc, arena)",
                         Linker.class)
                 .build();
     }

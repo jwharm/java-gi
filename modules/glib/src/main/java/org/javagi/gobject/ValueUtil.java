@@ -22,10 +22,9 @@ package org.javagi.gobject;
 import java.lang.foreign.MemorySegment;
 import java.util.Set;
 
-import org.gnome.glib.Variant;
-import org.javagi.base.Proxy;
-import org.gnome.glib.ByteArray;
+import org.gnome.glib.*;
 import org.gnome.glib.Type;
+import org.javagi.base.Proxy;
 import org.gnome.gobject.*;
 
 import org.javagi.base.Enumeration;
@@ -170,7 +169,15 @@ public class ValueUtil {
         else if (typeIsA(type, OBJECT))       dest.setObject((GObject) src);
         else if (typeIsA(type, ENUM))         dest.setEnum(enumToInt(src));
         else if (typeIsA(type, FLAGS))        dest.setFlags(flagsToInt(src));
-        else if (BoxedUtil.isBoxed(type))     dest.setBoxed(((Proxy) src).handle());
+        else if (BoxedUtil.isBoxed(type)) {
+            switch (src) {
+                case HashTable<?, ?> hashTable -> dest.setBoxed(hashTable.allocate());
+                case List<?> list -> dest.setBoxed(list.allocate());
+                case SList<?> slist -> dest.setBoxed(slist.allocate());
+                case PtrArray<?> ptrArray -> dest.setBoxed(ptrArray.allocate());
+                default -> dest.setBoxed(((Proxy) src).handle());
+            }
+        }
         else throw new UnsupportedOperationException("Unsupported type: " + type);
 
         return true;

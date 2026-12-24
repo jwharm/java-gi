@@ -38,6 +38,7 @@ import org.javagi.base.*;
 
 import org.javagi.base.Enumeration;
 import org.javagi.gobject.annotations.Flags;
+import org.javagi.operations.NativeOperations;
 import org.jspecify.annotations.NullMarked;
 import org.jspecify.annotations.Nullable;
 
@@ -46,7 +47,6 @@ import static java.lang.classfile.ClassFile.ACC_STATIC;
 import static java.lang.foreign.MemorySegment.NULL;
 import static java.lang.foreign.ValueLayout.*;
 import static java.util.Objects.requireNonNull;
-import static java.util.Objects.requireNonNullElse;
 import static org.javagi.base.TransferOwnership.*;
 
 /**
@@ -68,7 +68,18 @@ public class Interop {
     private final static FunctionDescriptor GET_TYPE_FDESC = FunctionDescriptor.of(JAVA_LONG);
     private final static AtomicInteger DUMMY_MH_COUNT = new AtomicInteger();
 
+    private final static MemoryLayout G_ARRAY_MEMORY_LAYOUT =
+            MemoryLayout.structLayout(
+                    ValueLayout.ADDRESS.withName("data"),
+                    ValueLayout.JAVA_INT.withName("len"),
+                    MemoryLayout.paddingLayout(4)
+            ).withName("GArray");
+
     private static SymbolLookup symbolLookup = LINKER.defaultLookup();
+
+    private final static Map<NativeOperations<?>, MemorySegment> EQUAL_FUNC_SYMS = new HashMap<>();
+    private final static Map<NativeOperations<?>, MemorySegment> HASH_FUNC_SYMS = new HashMap<>();
+    private final static Map<NativeOperations<?>, MemorySegment> FREE_FUNC_SYMS = new HashMap<>();
 
     public static boolean longAsInt() {
         return LONG_AS_INT;
@@ -83,6 +94,73 @@ public class Interop {
     public static synchronized void loadLibrary(String name) {
         symbolLookup = LibLoad.loadLibrary(name, Arena.global())
                 .or(symbolLookup);
+    }
+
+    public static int equalFunc(NativeOperations<?> operations, MemorySegment a, MemorySegment b) {
+        return Objects.equals(operations.read(a), operations.read(b)) ? 1 : 0;
+    }
+
+    public static MemorySegment getEqualFunc(NativeOperations<?> operations) {
+        MemorySegment sym = EQUAL_FUNC_SYMS.get(operations);
+        if (sym == null) {
+            MethodType mtype = MethodType.methodType(int.class,
+                    NativeOperations.class, MemorySegment.class, MemorySegment.class);
+            FunctionDescriptor fdesc = FunctionDescriptor.of(JAVA_INT, ADDRESS, ADDRESS);
+            try {
+                MethodHandle handle = MethodHandles.lookup()
+                        .findStatic(Interop.class, "equalFunc", mtype)
+                        .bindTo(operations);
+                sym = Linker.nativeLinker().upcallStub(handle, fdesc, Arena.global());
+                EQUAL_FUNC_SYMS.put(operations, sym);
+            } catch (NoSuchMethodException | IllegalAccessException e) {
+                throw new RuntimeException(e);
+            }
+        }
+        return sym;
+    }
+
+    public static int hashFunc(NativeOperations<?> operations, MemorySegment key) {
+        return Objects.hashCode(operations.read(key));
+    }
+
+    public static MemorySegment getHashFunc(NativeOperations<?> operations) {
+        MemorySegment sym = HASH_FUNC_SYMS.get(operations);
+        if (sym == null) {
+            MethodType mtype = MethodType.methodType(int.class, NativeOperations.class, MemorySegment.class);
+            FunctionDescriptor fdesc = FunctionDescriptor.of(JAVA_INT, ADDRESS);
+            try {
+                MethodHandle handle = MethodHandles.lookup()
+                        .findStatic(Interop.class, "hashFunc", mtype)
+                        .bindTo(operations);
+                sym = Linker.nativeLinker().upcallStub(handle, fdesc, Arena.global());
+                HASH_FUNC_SYMS.put(operations, sym);
+            } catch (NoSuchMethodException | IllegalAccessException e) {
+                throw new RuntimeException(e);
+            }
+        }
+        return sym;
+    }
+
+    public static void freeFunc(NativeOperations<?> operations, MemorySegment key) {
+        operations.free(key);
+    }
+
+    public static MemorySegment getFreeFunc(NativeOperations<?> operations) {
+        MemorySegment sym = FREE_FUNC_SYMS.get(operations);
+        if (sym == null) {
+            MethodType mtype = MethodType.methodType(void.class, NativeOperations.class, MemorySegment.class);
+            FunctionDescriptor fdesc = FunctionDescriptor.ofVoid(ADDRESS);
+            try {
+                MethodHandle handle = MethodHandles.lookup()
+                        .findStatic(Interop.class, "freeFunc", mtype)
+                        .bindTo(operations);
+                sym = Linker.nativeLinker().upcallStub(handle, fdesc, Arena.global());
+                FREE_FUNC_SYMS.put(operations, sym);
+            } catch (NoSuchMethodException | IllegalAccessException e) {
+                throw new RuntimeException(e);
+            }
+        }
+        return sym;
     }
 
     // Create a method handle for a runtime-generated dummy method that will throw an
@@ -161,21 +239,9 @@ public class Interop {
     }
 
     /**
-     * Create a method handle for the {@code upcall} method in the provided
-     * class.
-     *
-     * @param  cls        the callback class
-     * @param  descriptor the function descriptor for the native function
-     * @return a method handle to use when creating an upcall stub
-     */
-    public static MethodHandle upcallHandle(
-            MethodHandles.Lookup lookup, Class<?> cls, FunctionDescriptor descriptor) {
-        return upcallHandle(lookup, cls, "upcall", descriptor);
-    }
-
-    /**
      * Create a method handle for a method in the provided class.
      *
+     * @param  lookup     the lookup object to use
      * @param  cls        the callback class
      * @param  name       the name of the callback method
      * @param  descriptor the function descriptor for the native function
@@ -183,8 +249,22 @@ public class Interop {
      */
     public static MethodHandle upcallHandle(
             MethodHandles.Lookup lookup, Class<?> cls, String name, FunctionDescriptor descriptor) {
+        return upcallHandle(lookup, cls, name, descriptor.toMethodType());
+    }
+
+    /**
+     * Create a method handle for a method in the provided class.
+     *
+     * @param  lookup     the lookup object to use
+     * @param  cls        the class
+     * @param  name       the name of the method
+     * @param  methodType the method arguments and return type
+     * @return the newly created method handle
+     */
+    public static MethodHandle upcallHandle(
+            MethodHandles.Lookup lookup, Class<?> cls, String name, MethodType methodType) {
         try {
-            return lookup.findVirtual(cls, name, descriptor.toMethodType());
+            return lookup.findVirtual(cls, name, methodType);
         } catch (NoSuchMethodException | IllegalAccessException e) {
             throw new RuntimeException(e);
         }
@@ -634,61 +714,6 @@ public class Interop {
     }
 
     /**
-     * Allocate memory for this object. Java-GI must be able to marshal the
-     * object, which means it must implement the {@link Proxy} interface, a
-     * primitive type, a String, an {@link Enumeration}, a
-     * {@code Set<Enumeration>}, or an existing MemorySegment (returned as-is).
-     * <p>
-     * For most primitive types, the value is written in a newly allocated
-     * memory segment. Integers however are returned as an address; for the
-     * reason why, read the GLib documentation for the {@code GINT_TO_POINTER}
-     * and {@code GPOINTER_TO_INT} macros. The same is done for GTypes
-     * (for compatibility with {@code GTYPE_TO_POINTER} and vice versa).
-     *
-     * @param o the object to allocate memory for
-     * @param alloc the memory allocator
-     * @return the allocated memory holding the object
-     */
-    @SuppressWarnings("unchecked") // The cast to Set<Enumeration> is checked
-    public static MemorySegment getAddress(@Nullable Object o, SegmentAllocator alloc) {
-        return switch (o) {
-            // null pointer
-            case null        -> NULL;
-            // existing MemorySegment
-            case MemorySegment m -> m;
-            // string
-            case String s    -> alloc.allocateFrom(s);
-            // filename
-            case Filename f  -> f.toMemorySegment(alloc);
-            // primitive value
-            case Boolean b   -> alloc.allocateFrom(JAVA_INT, b ? 1 : 0);
-            case Byte b      -> alloc.allocateFrom(JAVA_BYTE, b);
-            case Character c -> alloc.allocateFrom(JAVA_CHAR, c);
-            case Double d    -> alloc.allocateFrom(JAVA_DOUBLE, d);
-            case Float f     -> alloc.allocateFrom(JAVA_FLOAT, f);
-            case Integer i   -> MemorySegment.ofAddress((long) i); // GINT_TO_POINTER()
-            case Long l      -> longAsInt()
-                                    ? alloc.allocateFrom(JAVA_INT, l.intValue())
-                                    : alloc.allocateFrom(JAVA_LONG, l);
-            case Short s     -> alloc.allocateFrom(JAVA_SHORT, s);
-            // proxy instance
-            case Proxy p     -> requireNonNullElse(p.handle(), NULL);
-            // gtype
-            case Type t      -> MemorySegment.ofAddress(t.getValue()); // GTYPE_TO_POINTER()
-            // alias
-            case Alias<?> a  -> getAddress(a.getValue(), alloc);
-            // enum
-            case Enumeration e -> getAddress(e.getValue(), alloc);
-            // flags (empty set)
-            case Set<?> s when s.isEmpty() -> getAddress(0, alloc);
-            // flags
-            case Set<?> s when s.iterator().next() instanceof Enum -> getAddress(enumSetToInt((Set) s), alloc);
-            default -> throw new IllegalArgumentException(
-                    "Not a MemorySegment, String, Filename, primitive, enum/flags or Proxy type");
-        };
-    }
-
-    /**
      * Read an array of Strings with the requested length from native memory.
      *
      * @param  address  address of the memory segment
@@ -930,6 +955,74 @@ public class Interop {
             GLib.free(address);
 
         return result.toArray(new MemorySegment[0]);
+    }
+
+    /**
+     * Read an array of pointers with the requested length from native memory,
+     * and use the provided NativeOperations to return an array of Java
+     * objects.
+     *
+     * @param  operations native operations instance for the generic type
+     * @param  address  address of the memory segment
+     * @param  length   length of the array
+     * @param  transfer ownership transfer
+     * @param  <T>      the type of the array elements
+     * @return array of pointers
+     */
+    @SuppressWarnings("unchecked")
+    public static <T> @Nullable T @Nullable [] getGenericArray(
+            NativeOperations<T> operations, MemorySegment address, int length, TransferOwnership transfer) {
+        if (NULL.equals(address))
+            return null;
+
+        long size = ADDRESS.byteSize();
+        MemorySegment array = reinterpret(address, size * length);
+        requireNonNull(array);
+
+        var result = (@Nullable T[]) new Object[length];
+        for (int i = 0; i < length; i++)
+            result[i] = operations.read(array.getAtIndex(ADDRESS, i));
+
+        if (transfer != NONE)
+            GLib.free(address);
+
+        return result;
+    }
+
+    /**
+     * Read a {@code NULL}-terminated array of pointers from native memory,
+     * and use the provided NativeOperations to return an array of Java
+     * objects.
+     *
+     * @param  operations native operations instance for the generic type
+     * @param  address  address of the memory segment
+     * @param  transfer ownership transfer
+     * @param  <T>      the type of the array elements
+     * @return array of pointers
+     */
+    @SuppressWarnings("unchecked")
+    public static <T> @Nullable T @Nullable [] getGenericArray(
+            NativeOperations<T> operations, MemorySegment address, TransferOwnership transfer) {
+        if (NULL.equals(address))
+            return null;
+
+        MemorySegment array = reinterpret(address, LONG_UNBOUNDED);
+        requireNonNull(array);
+
+        ArrayList<@Nullable T> result = new ArrayList<>();
+        long offset = 0;
+        while (true) {
+            MemorySegment ptr = array.get(ADDRESS, offset);
+            if (NULL.equals(ptr))
+                break;
+            result.add(operations.read(ptr));
+            offset += ADDRESS.byteSize();
+        }
+
+        if (transfer != NONE)
+            GLib.free(address);
+
+        return result.toArray((T[]) new Object[0]);
     }
 
     /**
@@ -1654,7 +1747,7 @@ public class Interop {
     public static MemorySegment newGArray(int elementSize) {
         try {
             MemorySegment g_array = (MemorySegment) NativeHandles.g_array_new.invokeExact(0, 0, elementSize);
-            return g_array.reinterpret(org.gnome.glib.Array.getMemoryLayout().byteSize());
+            return g_array.reinterpret(G_ARRAY_MEMORY_LAYOUT.byteSize());
         } catch (Throwable _err) {
             throw new AssertionError(_err);
         }
@@ -1672,10 +1765,21 @@ public class Interop {
         try {
             MemorySegment g_array = (MemorySegment) NativeHandles.g_array_new_take.invokeExact(
                     data, length, 0, elementSize);
-            return g_array.reinterpret(org.gnome.glib.Array.getMemoryLayout().byteSize());
+            return g_array.reinterpret(G_ARRAY_MEMORY_LAYOUT.byteSize());
         } catch (Throwable _err) {
             throw new AssertionError(_err);
         }
+    }
+
+    /**
+     * Read the length of a GArray.
+     *
+     * @param  array memory segment containing the GArray
+     * @return the length of the GArray
+     */
+    public static int getGArrayLength(MemorySegment array) {
+        MemorySegment sizedArray = array.reinterpret(G_ARRAY_MEMORY_LAYOUT.byteSize());
+        return (int) NativeHandles.g_array_len.get(sizedArray, 0);
     }
 
     /**
@@ -1687,35 +1791,6 @@ public class Interop {
         try {
             MemorySegment g_byte_array = (MemorySegment) NativeHandles.g_byte_array_new.invokeExact();
             return g_byte_array.reinterpret(ByteArray.getMemoryLayout().byteSize());
-        } catch (Throwable _err) {
-            throw new AssertionError(_err);
-        }
-    }
-
-    /**
-     * Create a new empty GPtrArray.
-     *
-     * @return the newly create GPtrArray
-     */
-    public static MemorySegment newGPtrArray() {
-        try {
-            MemorySegment g_ptr_array = (MemorySegment) NativeHandles.g_ptr_array_new.invokeExact();
-            return g_ptr_array.reinterpret(PtrArray.getMemoryLayout().byteSize());
-        } catch (Throwable _err) {
-            throw new AssertionError(_err);
-        }
-    }
-
-    /**
-     * Create a new empty GPtrArray.
-     *
-     * @return the newly create GPtrArray
-     */
-    public static MemorySegment newGPtrArray(MemorySegment data, long length) {
-        try {
-            MemorySegment g_ptr_array = (MemorySegment) NativeHandles.g_ptr_array_new_take.invokeExact(
-                    data, length, NULL);
-            return g_ptr_array.reinterpret(PtrArray.getMemoryLayout().byteSize());
         } catch (Throwable _err) {
             throw new AssertionError(_err);
         }
@@ -1851,6 +1926,36 @@ public class Interop {
     }
 
     /**
+     * Allocate and initialize an (optionally {@code NULL}-terminated) array of
+     * pointers using the provided native operations.
+     *
+     * @param  operations     native operations
+     * @param  array          array of MemorySegments
+     * @param  zeroTerminated whether to add a {@code NULL} to the array
+     * @param  alloc          the segment allocator for memory allocation
+     * @param  <T>            the type of the array elements
+     * @return the memory segment of the native array
+     */
+    public static <T> MemorySegment allocate(NativeOperations<T> operations,
+            @Nullable T @Nullable [] array, boolean zeroTerminated, SegmentAllocator alloc) {
+        if (array == null)
+            return NULL;
+
+        int length = zeroTerminated ? array.length + 1 : array.length;
+        var memorySegment = alloc.allocate(ADDRESS, length);
+
+        for (int i = 0; i < array.length; i++) {
+            MemorySegment s = array[i] == null ? NULL : operations.write(array[i]);
+            memorySegment.setAtIndex(ADDRESS, i, s);
+        }
+
+        if (zeroTerminated)
+            memorySegment.setAtIndex(ADDRESS, array.length, NULL);
+
+        return memorySegment;
+    }
+
+    /**
      * Create an EnumSet of class `cls` from the provided bitfield.
      * Undefined flags are logged (with level
      * {@link LogLevelFlags#LEVEL_WARNING}) and ignored.
@@ -1889,12 +1994,17 @@ public class Interop {
      * @param  set the set of enums
      * @return the resulting bitfield
      */
-    public static <T extends Enum<T>> int enumSetToInt(@Nullable Set<T> set) {
+    public static <T extends Enum<T>> int enumSetToInt(@Nullable Set<@Nullable T> set) {
         if (set == null || set.isEmpty())
             return 0;
 
-        @SuppressWarnings("unchecked") // class of element of Set<T> is a Class<T>
-        var cls = (Class<T>) set.iterator().next().getClass();
+        Class<T> cls;
+        try {
+            cls = getElementClass(set);
+        } catch (NullPointerException _) {
+            return 0;
+        }
+
         T[] constants = cls.getEnumConstants();
         boolean isFlags = cls.isAnnotationPresent(Flags.class);
         int bitfield = 0;
@@ -1912,6 +2022,15 @@ public class Interop {
             }
         }
         return bitfield;
+    }
+
+    @SuppressWarnings("unchecked") // class of element of Set<T> is a Class<T>
+    private static <T> Class<T> getElementClass(Set<@Nullable T> set) throws NullPointerException {
+        for (T elem : set) {
+            if (elem != null)
+                return (Class<T>) elem.getClass();
+        }
+        throw new NullPointerException("Set does not contain any non-null elements");
     }
 
     /**
@@ -2177,6 +2296,9 @@ public class Interop {
                 "g_array_new_take",
                 FunctionDescriptor.of(ADDRESS, ADDRESS, JAVA_LONG, JAVA_INT, JAVA_LONG),
                 false);
+
+        private static final VarHandle g_array_len = G_ARRAY_MEMORY_LAYOUT.varHandle(
+                MemoryLayout.PathElement.groupElement("len"));
 
         private static final MethodHandle g_byte_array_new = downcallHandle(
                 "g_byte_array_new",

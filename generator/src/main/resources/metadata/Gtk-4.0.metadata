@@ -141,8 +141,40 @@ MultiFilter   java-gi-generic-actual="Gtk.Filter" java-gi-list-mutable
 MultiSorter   java-gi-generic-actual="Gtk.Sorter" java-gi-list-mutable
 StringList    java-gi-generic-actual="Gtk.StringObject" java-gi-list-spliceable
 
+// Sorters
+CustomSorter java-gi-generic
+
 // Use StringObject.getString() for toString()
 StringObject java-gi-to-string="getString()"
 
 // Use StringFilter.getSearch() for toString()
 StringFilter java-gi-to-string="getSearch()"
+
+// Actual generic types (mostly ListModel element types)
+Assistant
+    .get_pages.*#return-value.*#type java-gi-generic-actual="Gtk.Widget"
+ConstraintLayout
+    .observe_constraints.*#return-value.*#type java-gi-generic-actual="Gtk.Constraint"
+    .observe_guides.*#return-value.*#type java-gi-generic-actual="Gtk.ConstraintGuide"
+FileChooser
+    .get_filters.*#return-value.*#type java-gi-generic-actual="Gtk.FileFilter"
+FileDialog
+    .get_filters.*#return-value.*#type java-gi-generic-actual="Gtk.FileFilter"
+    .set_filters.filters.*#type java-gi-generic-actual="Gtk.FileFilter"
+    .filters.*#type java-gi-generic-actual="Gtk.FileFilter"
+FlowBox
+    .bind_model.model.*#type java-gi-generic-actual="Gtk.Widget"
+ListBox
+    .bind_model.model.*#type java-gi-generic-actual="Gtk.Widget"
+Notebook
+    .get_pages.*#return-value.*#type java-gi-generic-actual="Gtk.Widget"
+ShortcutController java-gi-generic-actual="Gtk.Shortcut"
+    .new_for_model.model.*#type java-gi-generic-actual="Gtk.Shortcut"
+    .model.*#type java-gi-generic-actual="Gtk.Shortcut"
+Stack
+    .get_pages.*#return-value.*#type java-gi-generic-actual="Gtk.Widget"
+Widget
+    .observe_children.*#return-value.*#type java-gi-generic-actual="Gtk.Widget"
+    .observe_controllers.*#return-value.*#type java-gi-generic-actual="Gtk.EventController"
+Window
+    .get_toplevels.*#return-value.*#type java-gi-generic-actual="Gtk.Window"

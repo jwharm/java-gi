@@ -139,7 +139,7 @@ public class TestObjectPropertiesAccessors {
         List<Integer> in = glistIntNoneReturn();
         obj.setBoxedGlist(in);
         List<Integer> out = obj.getBoxedGlist();
-        assertIterableEquals(in, out);
+        assertEquals(in, out);
     }
 
     @Test

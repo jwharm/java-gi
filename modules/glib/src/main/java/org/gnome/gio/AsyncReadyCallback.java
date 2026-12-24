@@ -68,7 +68,7 @@ public interface AsyncReadyCallback extends FunctionPointer {
     default MemorySegment toCallback(Arena arena) {
         FunctionDescriptor _fdesc = FunctionDescriptor.ofVoid(ValueLayout.ADDRESS,
                 ValueLayout.ADDRESS, ValueLayout.ADDRESS);
-        MethodHandle _handle = Interop.upcallHandle(MethodHandles.lookup(), AsyncReadyCallback.class,  _fdesc);
+        MethodHandle _handle = Interop.upcallHandle(MethodHandles.lookup(), AsyncReadyCallback.class, "upcall",  _fdesc);
         return Linker.nativeLinker().upcallStub(_handle.bindTo(this), _fdesc, arena);
     }
 

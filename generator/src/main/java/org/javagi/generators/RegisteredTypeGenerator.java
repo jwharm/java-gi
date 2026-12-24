@@ -138,11 +138,85 @@ public class RegisteredTypeGenerator {
                     """, name())
                 .addParameter(MemorySegment.class, "address");
 
-        if (rt instanceof Boxed || (rt instanceof FieldContainer fc && (fc.opaque() || fc.hasOpaqueStructFields())))
+        if (rt instanceof Alias
+                || rt instanceof Boxed
+                || (rt instanceof FieldContainer fc && (fc.opaque() || fc.hasOpaqueStructFields())))
             builder.addStatement("super(address)");
         else
             builder.addStatement("super($T.reinterpret(address, getMemoryLayout().byteSize()))", ClassNames.INTEROP);
+
+        if (rt instanceof Class cls) {
+            if (!cls.isInstanceOf("GObject", "Object")) {
+                /*
+                 * Register a free-function for this class. If the class has a method
+                 * named unref(), use that one. If not, the MemoryCleaner will fallback
+                 * to g_free().
+                 */
+                var m = cls.unrefFunc();
+                if (m != null)
+                    builder.addStatement("$T.setFreeFunc(this, $S)",
+                            ClassNames.MEMORY_CLEANER,
+                            m.callableAttrs().cIdentifier());
+            }
+        }
         return builder.build();
+    }
+
+    protected FieldSpec operationsTField() {
+        var spec = FieldSpec.builder(
+                ParameterizedTypeName.get(ClassNames.NATIVE_OPERATIONS, ClassNames.GENERIC_T),
+                "_operationsT",
+                Modifier.PRIVATE);
+        if (rt instanceof Class
+                || rt instanceof Interface
+                || (rt instanceof Record rec && rec.genericExtendsGObject())) {
+            spec.initializer(CodeBlock.of("new $T()",
+                    ParameterizedTypeName.get(ClassName.get(ClassNames.PKG_OPERATIONS, "GObjectOperations"),
+                                              ClassNames.GENERIC_T)));
+        }
+        return spec.build();
+    }
+
+    protected MethodSpec getOperationsTMethod() {
+        return MethodSpec.methodBuilder("getNativeOperationsT")
+                .addModifiers(Modifier.PUBLIC)
+                .returns(ParameterizedTypeName.get(ClassNames.NATIVE_OPERATIONS, ClassNames.GENERIC_T))
+                .addStatement("return _operationsT")
+                .build();
+    }
+
+    protected FieldSpec operationsUField() {
+        return FieldSpec.builder(
+                        ParameterizedTypeName.get(ClassNames.NATIVE_OPERATIONS, ClassNames.GENERIC_U),
+                        "_operationsU",
+                        Modifier.PRIVATE)
+                .build();
+    }
+
+    protected MethodSpec getOperationsUMethod() {
+        return MethodSpec.methodBuilder("getNativeOperationsU")
+                .addModifiers(Modifier.PUBLIC)
+                .returns(ParameterizedTypeName.get(ClassNames.NATIVE_OPERATIONS, ClassNames.GENERIC_U))
+                .addStatement("return _operationsU")
+                .build();
+    }
+
+    protected MethodSpec setOperationsTMethod() {
+        return MethodSpec.methodBuilder("setNativeOperations")
+                .addModifiers(Modifier.PUBLIC)
+                .addParameter(ParameterizedTypeName.get(ClassNames.NATIVE_OPERATIONS, ClassNames.GENERIC_T), "t")
+                .addStatement("this._operationsT = t")
+                .build();
+    }
+
+    protected MethodSpec setOperationsTUMethod() {
+        return MethodSpec.methodBuilder("setNativeOperations")
+                .addModifiers(Modifier.PUBLIC)
+                .addParameter(ParameterizedTypeName.get(ClassNames.NATIVE_OPERATIONS, ClassNames.GENERIC_T), "t")
+                .addParameter(ParameterizedTypeName.get(ClassNames.NATIVE_OPERATIONS, ClassNames.GENERIC_U), "u")
+                .addStatement("this._operationsT = t")
+                .addStatement("this._operationsU = u")
+                .build();
     }
 
     protected MethodSpec toStringRedirect() {
@@ -165,7 +239,7 @@ public class RegisteredTypeGenerator {
         TypeSpec.Builder spec = TypeSpec.classBuilder(nested)
                 .addModifiers(Modifier.PUBLIC, Modifier.STATIC);
 
-        TypeName base = rt.generic()
+        TypeName base = rt.generic() > 0
                 ? ParameterizedTypeName.get(rt.typeName(), ClassNames.G_OBJECT)
                 : rt.typeName();
 
@@ -182,6 +256,29 @@ public class RegisteredTypeGenerator {
                             nested, rt.typeName())
                     .superclass(base);
 
+        // Is this class a generic class or does it implement a generic interface?
+        boolean isGeneric = rt.generic() > 0;
+        if (!isGeneric && rt instanceof Class cls) {
+            for (var impl : cls.implements_()) {
+                var iface = impl.lookup();
+                if (iface.generic() > 0) {
+                    isGeneric = true;
+                    break;
+                }
+            }
+        }
+
+        if (isGeneric) {
+            TypeName genericType = ClassNames.G_OBJECT;
+            if (rt instanceof Class cls && cls.genericActual() instanceof RegisteredType actualGeneric)
+                genericType = actualGeneric.typeName();
+            spec.addMethod(MethodSpec.methodBuilder("getNativeOperationsT")
+                    .addModifiers(Modifier.PUBLIC)
+                    .returns(ParameterizedTypeName.get(ClassNames.NATIVE_OPERATIONS, genericType))
+                    .addStatement("return new $T()", ClassNames.G_OBJECT_OPERATIONS)
+                    .build());
+        }
+
         return spec.addMethod(MethodSpec.constructorBuilder()
                         .addJavadoc("""
                             Create a $T instance for the provided memory address.
@@ -197,9 +294,12 @@ public class RegisteredTypeGenerator {
 
     private TypeName getInterfaceSuperclass(Interface i) {
         Class c = i.prerequisiteBaseClass();
-        return c.generic()
-                ? ParameterizedTypeName.get(c.typeName(), ClassNames.G_OBJECT)
-                : c.typeName();
+        ClassName className = c.typeName();
+        if (c.abstract_())
+            className = className.nestedClass(c.name() + "$Impl");
+        return c.generic() > 0
+                ? ParameterizedTypeName.get(className, ClassNames.G_OBJECT)
+                : className;
     }
 
     public boolean hasNativeHandles() {

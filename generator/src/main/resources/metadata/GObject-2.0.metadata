@@ -31,7 +31,8 @@ TypeModule.use name=use_type_module
  * Make GWeakRef generic (replacing all GObject arguments with generic
  * type {@code <T extends GObject>}).
  */
-WeakRef java-gi-generic
+WeakRef java-gi-generic java-gi-generic-extends-gobject
+    .*#method.*.Object#type java-gi-type-variable=T
 
 // Closure construction functions return floating references.
 Closure free-function=g_closure_unref
@@ -45,6 +46,9 @@ CClosure.new*#function java-gi-skip
 
 // Implement GValue.toString() with g_strdup_value_contents()
 Value java-gi-to-string="org.gnome.gobject.GObjects.strdupValueContents(this)"
+
+// Set generic type
+ValueArray.sort_with_data.compare_func.*#type java-gi-generic-actual="GObject.Value"
 
 // GByteArray is marshaled to a byte[]
 ByteArray java-gi-skip

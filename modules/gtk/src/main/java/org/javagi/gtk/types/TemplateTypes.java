@@ -435,7 +435,8 @@ public class TemplateTypes {
 
         default MemorySegment toCallback(Arena arena) {
             FunctionDescriptor _fdesc = FunctionDescriptor.ofVoid(ValueLayout.ADDRESS);
-            MethodHandle _handle = Interop.upcallHandle(MethodHandles.lookup(), DisposeCallback.class, _fdesc);
+            MethodHandle _handle = Interop.upcallHandle(
+                    MethodHandles.lookup(), DisposeCallback.class, "upcall", _fdesc);
             return Linker.nativeLinker().upcallStub(_handle.bindTo(this), _fdesc, arena);
         }
     }

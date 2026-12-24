@@ -21,7 +21,6 @@ package org.javagi.regress;
 
 import org.gnome.gi.regress.TestEnum;
 import org.gnome.gi.regress.TestFlags;
-import org.gnome.glib.GLib;
 import org.gnome.glib.HashTable;
 import org.gnome.gobject.Value;
 import org.javagi.base.Out;
@@ -33,6 +32,7 @@ import org.junit.jupiter.api.Test;
 import java.lang.foreign.Arena;
 import java.util.Map;
 
+import static java.util.Objects.requireNonNull;
 import static org.gnome.gi.regress.Regress.*;
 import static org.junit.jupiter.api.Assertions.*;
 
@@ -51,12 +51,7 @@ public class TestGHashTable {
     }
 
     HashTable<String, Value> gvalueMap(Arena arena) {
-        HashTable<String, Value> map = new HashTable<>(
-                GLib::strHash,
-                GLib::strEqual,
-                Interop::getString,
-                Value::new);
-
+        HashTable<String, Value> map = new HashTable<>();
         Value v1 = new Value(arena);
         v1.init(Types.INT);
         v1.setInt(12);
@@ -70,10 +65,10 @@ public class TestGHashTable {
         v4.init(Types.STRV);
         v4.setBoxed(Interop.allocate(new String[] {"first", "second", "third"}, true, arena));
         Value v5 = new Value(arena);
-        v5.init(TestFlags.getType());
+        v5.init(requireNonNull(TestFlags.getType()));
         v5.setFlags(TestFlags.FLAG1.getValue() | TestFlags.FLAG3.getValue());
         Value v6 = new Value(arena);
-        v6.init(TestEnum.getType());
+        v6.init(requireNonNull(TestEnum.getType()));
         v6.setEnum(TestEnum.VALUE2.getValue());
 
         map.put("integer", v1);
@@ -138,13 +133,7 @@ public class TestGHashTable {
 
     @Test
     void noneIn() {
-        HashTable<String, String> map = new HashTable<>(
-                GLib::strHash,
-                GLib::strEqual,
-                Interop::getString,
-                Interop::getString);
-        map.putAll(EXPECTED_HASH);
-
+        HashTable<String, String> map = new HashTable<>(EXPECTED_HASH);
         testGhashNothingIn(map);
         testGhashNothingIn2(map);
     }
@@ -154,8 +143,9 @@ public class TestGHashTable {
         HashTable<String, HashTable<String, String>> returned = testGhashNestedEverythingReturn();
         assertNotNull(returned);
         assertEquals(1, returned.size());
-        assertTrue(returned.contains("wibble"));
+        assertTrue(returned.containsKey("wibble"));
         HashTable<String, String> ghash = returned.get("wibble");
+        assertNotNull(ghash);
         assertEquals(3, ghash.size());
         // We can't do anything else with the value.
         // Nested hash tables are not supported in Java-GI.

@@ -23,14 +23,9 @@ import org.gnome.gi.regress.TestObj;
 import org.gnome.gi.regress.TestSubObj;
 import org.gnome.glib.Type;
 import org.javagi.base.Out;
-import org.javagi.base.TransferOwnership;
-import org.javagi.gobject.types.Types;
-import org.javagi.interop.Interop;
 import org.junit.jupiter.api.Test;
 
-import java.lang.foreign.MemorySegment;
 import java.util.List;
-import java.util.function.Function;
 
 import static org.gnome.gi.regress.Regress.*;
 import static org.junit.jupiter.api.Assertions.*;
@@ -56,7 +51,7 @@ public class TestGList {
 
     @Test
     void noneIn() {
-        var list = new org.gnome.glib.List<>(Types.STRING, Interop::getString, null, TransferOwnership.NONE);
+        var list = new org.gnome.glib.List<String>();
         list.addAll(STR_LIST);
         testGlistNothingIn(list);
         testGlistNothingIn2(list);
@@ -77,8 +72,7 @@ public class TestGList {
 
     @Test
     void containerIn() {
-        Function<MemorySegment, Type> make = addr -> new Type(addr.address());
-        var list = new org.gnome.glib.List<>(Types.INT64, make, null, TransferOwnership.CONTAINER);
+        var list = new org.gnome.glib.List<Type>();
         list.add(TestObj.getType());
         list.add(TestSubObj.getType());
         testGlistGtypeContainerIn(list);

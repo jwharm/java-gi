@@ -52,6 +52,12 @@ public final class Callback extends GirElement implements RegisteredType, Callab
     }
 
     @Override
+    public int generic() {
+        int generic = attrInt("java-gi-generic");
+        return generic == -1 ? 0 : generic;
+    }
+
+    @Override
     public boolean throws_() {
         return attrBool("throws", false);
     }

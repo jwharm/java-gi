@@ -29,6 +29,7 @@ import java.util.Map;
 
 import static org.javagi.util.CollectionUtils.listOfNonNull;
 import static java.util.Collections.emptyList;
+import static org.javagi.util.CollectionUtils.mapOf;
 
 public class GLibPatch implements Patch {
     @Override
@@ -37,9 +38,18 @@ public class GLibPatch implements Patch {
         if (!"GLib".equals(ns.name()))
             return;
 
+        // Add missing generic type parameters
+        for (var type : ns.select("Scanner", "scope_foreach_symbol", "func", "*#type")) {
+            if (type instanceof Type t) {
+                t.withChildren(
+                        new Type(Map.of("gpointer", "gpointer"), emptyList()),
+                        new Type(Map.of("gpointer", "gpointer"), emptyList())
+                );
+            }
+        }
+
         /*
-         * GType was removed from GLib, but is still used
-         * by `g_strv_get_type`
+         * GType was removed from GLib, but is still used by `g_strv_get_type`
          */
         var gtype = new Alias(
                 Map.of("name", "Type", "c:type", "GType"),
@@ -100,8 +110,52 @@ public class GLibPatch implements Patch {
 
     @Override
     public GirElement patchElement(GirElement element, String namespace) {
+        // GPtrArray is an <array> in GIR, but in Java-GI it's an ordinary class.
+        if (element instanceof Array array &&
+                ("GLib.PtrArray".equals(array.name()) || listOfNonNull("GPtrArray", "GPtrArray*", "GPtrArray**").contains(array.cType())))
+            return new Type(array.attributes(), array.children());
+
         if (!"GLib".equals(namespace))
             return element;
+
+        // These are defined as functions, but we can treat them as constructors
+        Map<String, String> functions = mapOf(
+                "g_async_queue_new", "new",
+                "g_async_queue_new_full", "new_full",
+                "g_list_alloc", "new",
+                "g_node_new", "new",
+                "g_slist_alloc", "new",
+                "g_ptr_array_new", "new",
+                "g_queue_new", "new",
+                "g_sequence_new", "new",
+                "g_thread_pool_new", "new",
+                "g_thread_pool_new_full", "new_full"
+        );
+        if (element instanceof Function f && functions.containsKey(f.callableAttrs().cIdentifier()))
+            return new Constructor(f.attributes(), f.children())
+                    .withAttribute("name", functions.get(f.callableAttrs().cIdentifier()));
+
+
+        /*
+         * Several functions in the Sequence class actually operate on SequenceIter.
+         * They are reparented to the SequenceIter class with metadata rules, and here
+         * we change them from functions to methods.
+         */
+        if (element instanceof Function f && List.of(
+                "g_sequence_foreach_range",
+                "g_sequence_get",
+                "g_sequence_insert_before",
+                "g_sequence_move",
+                "g_sequence_move_range",
+                "g_sequence_range_get_midpoint",
+                "g_sequence_remove",
+                "g_sequence_remove_range",
+                "g_sequence_set",
+                "g_sequence_sort_changed",
+                "g_sequence_sort_changed_iter",
+                "g_sequence_swap").contains(f.callableAttrs().cIdentifier())) {
+            return BasePatch.functionToMethod(f);
+        }
 
         /*
          * g_strfreev is nicely specified in the Gir file to take an array

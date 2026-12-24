@@ -120,4 +120,10 @@ public final class Array extends GirElement implements AnyType {
     public AnyType anyType() {
         return findAny(children(), AnyType.class);
     }
+
+    public int genericTypeVariables() {
+        if (anyType() instanceof Type t && t.typeVariable() != null)
+            return 1;
+        return 0;
+    }
 }

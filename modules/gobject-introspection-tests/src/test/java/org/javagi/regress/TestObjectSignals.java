@@ -162,13 +162,8 @@ public class TestObjectSignals {
 
     @Test
     void hash() {
-        HashTable<String, Byte> hashTable1 = new HashTable<>(
-                GLib::strHash,
-                GLib::strEqual,
-                Interop::getString,
-                Interop::getByte);
+        HashTable<String, Byte> hashTable1 = new HashTable<>();
         hashTable1.putAll(Map.of("a", (byte) 1, "b", (byte) 2));
-
         var o = new TestObj();
         var counter = new AtomicInteger(0);
         o.onSigWithHashProp(hash -> {

@@ -20,8 +20,10 @@
 package org.javagi.gir;
 
 import org.javagi.configuration.ClassNames;
+import org.javagi.javapoet.ArrayTypeName;
 import org.javagi.javapoet.ParameterizedTypeName;
 import org.javagi.javapoet.TypeName;
+import org.javagi.javapoet.TypeVariableName;
 
 import static org.javagi.javapoet.TypeName.*;
 import static org.javagi.util.CollectionUtils.*;
@@ -57,15 +59,47 @@ public final class Type extends GirElement implements AnyType, TypeReference {
     }
 
     @Override
+    public int generic() {
+        if (!anyTypes().isEmpty())
+            return anyTypes().size();
+
+        if (typeVariable() != null || genericActual() != null)
+            return 1;
+
+        if (lookup() instanceof RegisteredType rt)
+            return rt.generic();
+
+        return 0;
+    }
+
+    public String typeVariable() {
+        return attr("java-gi-type-variable");
+    }
+
+    public RegisteredType genericActual() {
+        String actualGenericName = attr("java-gi-generic-actual");
+        if (actualGenericName == null)
+            return null;
+        return TypeReference.lookup(namespace(), actualGenericName);
+    }
+
+    @Override
     public TypeName typeName() {
-        if (checkIsGList() || checkIsGHashTable())
+        if (!anyTypes().isEmpty() || genericActual() != null)
             return genericTypeName();
 
+        if (typeVariable() instanceof String tv)
+            return TypeVariableName.get(tv);
+
+        return rawTypeName();
+    }
+
+    public TypeName rawTypeName() {
         String javaBaseType = toJavaBaseType(name());
         return switch(javaBaseType) {
             case "void" -> TypeName.VOID;
             case "boolean", "byte", "char", "double", "float",
-                    "int", "long", "short" -> primitiveTypeName(javaBaseType);
+                 "int", "long", "short" -> primitiveTypeName(javaBaseType);
             case "String" -> TypeName.get(String.class);
             case "org.javagi.base.Filename" -> ClassNames.FILENAME;
             case "java.lang.foreign.MemorySegment" -> TypeName.get(MemorySegment.class);
@@ -76,18 +110,58 @@ public final class Type extends GirElement implements AnyType, TypeReference {
     private TypeName genericTypeName() {
         var target = lookup();
         var rawType = toJavaQualifiedType(target.name(), target.namespace());
+
+        // Metadata specifies the generic type
+        if (genericActual() instanceof RegisteredType actual) {
+            // The <M> TypeVariable is defined as <M extends GObject & {InterfaceName}>
+            if (actual instanceof Interface)
+                return ParameterizedTypeName.get(rawType, TypeVariableName.get("M"));
+            else
+                return ParameterizedTypeName.get(rawType, actual.typeName());
+        }
+
         var elements = new TypeName[anyTypes().size()];
         int i = 0;
         for (var anyType : anyTypes()) {
-            if (anyType instanceof Type t)
-                elements[i++] = t.typeName().box();
-            else {
-                // Fallback to pointer for a list of arrays
+            if (anyType instanceof Type t) {
+                if (t.lookup() instanceof Interface)
+                    // Use <M> TypeVariable
+                    elements[i++] = TypeVariableName.get("M");
+                else
+                    elements[i++] = t.typeName().box();
+            } else if (anyType instanceof Array a && "GLib.ByteArray".equals(a.name())) {
+                // A list of GByteArray is a List<byte[]>
+                TypeName byteArray = ArrayTypeName.of(byte.class);
+                return ParameterizedTypeName.get(rawType, byteArray);
+            } else {
+                // Fallback to pointer for any other list of arrays
                 TypeName pointer = TypeName.get(MemorySegment.class);
                 return ParameterizedTypeName.get(rawType, pointer);
             }
         }
         return ParameterizedTypeName.get(rawType, elements);
+    }
+
+    public int genericTypeVariables() {
+        if (typeVariable() != null)
+            return 1;
+
+        int i = 0;
+        for (var anyType : anyTypes()) {
+            if (anyType instanceof Type t && t.typeVariable() != null)
+                i++;
+        }
+        return i;
+    }
+
+    public boolean requiresTypeVariableForInterface() {
+        if (genericActual() instanceof Interface)
+            return true;
+        for (AnyType anyType : anyTypes()) {
+            if (anyType instanceof Type elemType && elemType.lookup() instanceof Interface)
+                return true;
+        }
+        return false;
     }
 
     @Override
@@ -113,7 +187,11 @@ public final class Type extends GirElement implements AnyType, TypeReference {
     }
 
     public boolean isMemorySegment() {
-        String type = toJavaBaseType(name());
+        String type;
+        if (name() instanceof String name)
+            type = toJavaBaseType(name);
+        else
+            type = toJavaBaseType(cType());
         return "java.lang.foreign.MemorySegment".equals(type);
     }
 
@@ -123,10 +201,6 @@ public final class Type extends GirElement implements AnyType, TypeReference {
 
     public boolean isLong() {
         return name() != null && List.of("glong", "gulong", "long", "unsigned long").contains(name());
-    }
-
-    public boolean isInt32() {
-        return "int".equals(toJavaBaseType(name()));
     }
 
     public boolean isPointer() {
@@ -150,16 +224,6 @@ public final class Type extends GirElement implements AnyType, TypeReference {
     public boolean checkIsGObject() {
         RegisteredType target = lookup();
         return target != null && target.checkIsGObject();
-    }
-
-    public boolean checkIsGList() {
-        RegisteredType target = lookup();
-        return target != null && target.checkIsGList();
-    }
-
-    public boolean checkIsGHashTable() {
-        RegisteredType target = lookup();
-        return target != null && target.checkIsGHashTable();
     }
 
     public boolean isActuallyAnArray() {

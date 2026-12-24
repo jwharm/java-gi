@@ -19,10 +19,7 @@
 
 package org.javagi.generators;
 
-import org.javagi.javapoet.CodeBlock;
-import org.javagi.javapoet.FieldSpec;
-import org.javagi.javapoet.MethodSpec;
-import org.javagi.javapoet.TypeName;
+import org.javagi.javapoet.*;
 import org.javagi.configuration.ClassNames;
 import org.javagi.gir.*;
 import org.javagi.gir.Class;
@@ -103,7 +100,11 @@ public class FieldGenerator extends TypedValueGenerator {
 
         // Override the type of long values
         boolean isLong = type != null && type.isLong();
-        TypeName typeName = isLong ? TypeName.INT : getAnnotatedType(true);
+        // Don't mark raw pointers as nullable in the return value
+        boolean isRawPointer = type != null && type.isMemorySegment();
+        TypeName typeName = isLong ? TypeName.INT
+                : isRawPointer ? getType()
+                : getAnnotatedType(true);
 
         var spec = MethodSpec.methodBuilder(methodName(READ_PREFIX))
                 .addModifiers(Modifier.PUBLIC)
@@ -132,17 +133,33 @@ public class FieldGenerator extends TypedValueGenerator {
 
         // Read a pointer or primitive value from the struct
         TypeName carrierType = getCarrierTypeName(f.anyType(), true);
-        if (isLong)
+        if (isLong) {
             return spec.addStatement("$1T _result = $2T.longAsInt() ? (int) $3T.$4L.get(handle(), 0)"
-                    + " : (int) (long) $3T.$4L.get(handle(), 0)"
-                    , carrierType, ClassNames.INTEROP, f.parent().helperClass(), fieldName())
-                    .addStatement("return $L", marshalNativeToJava(CodeBlock.of("_result"), false))
-                    .build();
-        else
-            return spec.addStatement("$1T _result = ($1T) $2T.$3L.get(handle(), 0)"
-                            , carrierType, f.parent().helperClass(), fieldName())
-                    .addStatement("return $L", marshalNativeToJava(CodeBlock.of("_result"), false))
-                    .build();
+                                        + " : (int) (long) $3T.$4L.get(handle(), 0)",
+                                     carrierType, ClassNames.INTEROP, f.parent().helperClass(), fieldName())
+                       .addStatement("return $L", marshalNativeToJava(CodeBlock.of("_result"), false))
+                       .build();
+        } else {
+            spec.addStatement("$1T _result = ($1T) $2T.$3L.get(handle(), 0)",
+                        carrierType, f.parent().helperClass(), fieldName());
+
+            var postProcessor = new PostprocessingGenerator(f);
+            postProcessor.useGenericType(f.parent().generic() > 0);
+
+            // Marshal "_result" to "_returnValue"
+            if (f.anyType() instanceof Type t && t.typeVariable() instanceof String tv)
+                spec.addStatement("$1T _returnValue = ($1T) $2L",
+                        TypeVariableName.get(tv), postProcessor.marshalNativeToJava(CodeBlock.of("_result"), false));
+            else
+                spec.addStatement("$T _returnValue = $L",
+                        postProcessor.getType(), postProcessor.marshalNativeToJava(CodeBlock.of("_result"), false));
+
+            // Generate postprocessing statements
+            postProcessor.generate(spec);
+
+            return spec.addStatement("return _returnValue")
+                       .build();
+        }
     }
 
     public MethodSpec generateWriteMethod() {

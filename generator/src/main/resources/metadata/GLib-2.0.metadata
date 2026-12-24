@@ -22,6 +22,29 @@ clear_list#function.list_ptr direction=inout transfer-ownership=full
  */
 Bytes java-gi-skip
 
+// Generic type
+CompareDataFunc java-gi-generic=1
+CompareDataFunc.a.*#type java-gi-type-variable=T
+CompareDataFunc.b.*#type java-gi-type-variable=T
+
+// Generic type
+CompareFunc java-gi-generic=1
+CompareFunc.a.*#type java-gi-type-variable=T
+CompareFunc.b.*#type java-gi-type-variable=T
+
+// Generic type
+CopyFunc java-gi-generic=1
+CopyFunc.src.*#type java-gi-type-variable=T
+
+// Generic type
+Func java-gi-generic=1
+Func.data.*#type java-gi-type-variable=T
+
+// Generic type
+EqualFunc java-gi-generic=1
+EqualFunc.a.*#type java-gi-type-variable=T
+EqualFunc.b.*#type java-gi-type-variable=T
+
 /*
  * GVariant has a method "get_type" that clashes with the "getType()"
  * method that is generated in Java. Therefore, it is renamed to
@@ -40,14 +63,11 @@ MainContext
     .check java-gi-skip
 
 /*
- * GLib.ByteArray, GLib.HashTable, GLib.List and GLib.SList are not
- * generated from the gir data. Java-GI provides custom ByteArray,
- * HashTable, List and SList classes.
+ * GLib.Array and GLib.ByteArray are not generated from the gir data.
+ * Java-GI provides a custom ByteArray class.
  */
+Array java-gi-skip
 ByteArray java-gi-custom
-HashTable java-gi-custom
-List      java-gi-custom
-SList     java-gi-custom
 
 /*
  * In the custom Java-GI GList/GSList classes, this function is left
@@ -82,6 +102,12 @@ base64_decode_step java-gi-skip
 // Unusable and broken: the out-buffer is leaked and is not read
 base64_encode_{step,close} java-gi-skip
 
+// Deprecated types
+Cache java-gi-skip
+Cache*Func java-gi-skip
+Relation java-gi-skip
+Tuples java-gi-skip
+
 // Raw MemorySegment element-type, and will cause a double-free
 clear_{list,slist} java-gi-skip
 
@@ -101,6 +127,85 @@ intern_static_string java-gi-skip
 // Error** parameter but not trailing; mark it as out parameter as a workaround
 markup_collect_attributes.error direction=out
 propagate_prefixed_error.dest direction=out
+
+// Deprecated
+qsort_with_data java-gi-skip
+
+// This needs to be a generic function but that's currently not yet supported
+sort_array java-gi-skip
+
+// Deprecated
+Thread.{create,create_full,foreach,init,set_priority} java-gi-skip
+
+// Generic types
+
+HashTable java-gi-generic=2
+    .new java-gi-skip
+    .new_full java-gi-skip // custom implementation in GLibPatch
+    .*#method.*key.gpointer#type java-gi-type-variable=T
+    .*#method.*value.gpointer#type java-gi-type-variable=U
+    .{get_keys,get_keys_as_ptr_array}.*#return-value.*.*#type java-gi-type-variable=T name=()
+    .{get_values,get_values_as_ptr_array}.*#return-value.*.*#type java-gi-type-variable=U name=()
+    .lookup.*#return-value.*#type java-gi-type-variable=U
+HashFunc java-gi-generic=1
+    .key.gpointer#type java-gi-type-variable=T
+{HR,H}Func java-gi-generic=2
+    .key.gpointer#type java-gi-type-variable=T
+    .value.gpointer#type java-gi-type-variable=U
+HashTableIter java-gi-generic=2
+    .*#method.*key.gpointer#type java-gi-type-variable=T
+    .*#method.*value.gpointer#type java-gi-type-variable=U
+
+{List,SList,PtrArray} java-gi-generic=1 java-gi-custom
+HashTable java-gi-generic=2 java-gi-custom
+HashTableIter java-gi-skip
+
+Sequence java-gi-generic=1
+    .*.*#parameter.gpointer#type      java-gi-type-variable=T
+    .{foreach_range,get,insert_before,move,move_range,range_get_midpoint} java-gi-parent=SequenceIter
+    .{remove,remove_range,set,sort_changed,sort_changed_iter,swap}        java-gi-parent=SequenceIter
+    .new java-gi-skip // custom implementation in GLibPatch
+SequenceIter java-gi-generic=1
+    .*.*#parameter.gpointer#type    java-gi-type-variable=T
+    .*.*#return-value.gpointer#type java-gi-type-variable=T
+SequenceIterCompareFunc java-gi-generic=1
+
+Tree java-gi-generic=2
+    .*.*key.*#type   java-gi-type-variable=T
+    .*.*value.*#type java-gi-type-variable=U
+    .{lookup,search}.*#return-value.*#type java-gi-type-variable=U
+TreeNode java-gi-generic=2
+    .key.*#return-value.*#type   java-gi-type-variable=T
+    .value.*#return-value.*#type java-gi-type-variable=U
+TraverseFunc java-gi-generic=2
+    .key.*#type java-gi-type-variable=T
+    .value.*#type java-gi-type-variable=U
+TraverseNodeFunc java-gi-generic=2
+
+Node java-gi-generic=1
+    .{new,child_index,find,find_child}.data.*#type java-gi-type-variable=T
+NodeForeachFunc java-gi-generic=1
+NodeTraverseFunc java-gi-generic=1
+    .data.*#type java-gi-type-variable=T
+
+Queue java-gi-generic=1
+    .*#field.*List#type.gpointer#type                       java-gi-type-variable=T name=()
+    .{find,find_custom,index,remove,remove_all}.data.*#type java-gi-type-variable=T
+    .insert_{after,before,sorted}.data.*#type               java-gi-type-variable=T
+    .{peek,pop}_{head,nth,tail}.*#return-value.*#type       java-gi-type-variable=T
+    .push_{head,nth,tail}.data.*#type                       java-gi-type-variable=T
+    .*#method.{sibling,link_}.*List#type.gpointer#type      java-gi-type-variable=T
+    .*#method.*#return-value.*List#type.gpointer#type       java-gi-type-variable=T name=()
+
+    // g_queue_init is only useful for statically-allocated queues
+    .init java-gi-skip
+
+AsyncQueue java-gi-generic=1
+    .*#method.*#parameter.gpointer#type    java-gi-type-variable=T
+    .*#method.*#return-value.gpointer#type java-gi-type-variable=T
+
+ThreadPool java-gi-generic=1
+    .*#method.data.gpointer#type java-gi-type-variable=T
 
 /* This is an optimized alternative to g_quark_from_string that requires the
  * string argument to be statically allocated (never released), which could

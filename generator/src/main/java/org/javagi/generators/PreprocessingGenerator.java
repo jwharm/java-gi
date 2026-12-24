@@ -113,12 +113,6 @@ public class PreprocessingGenerator extends TypedValueGenerator {
                             MemorySegment.class, getName(), ClassNames.INTEROP, elemSize);
                 }
 
-                // Allocate new GPtrArray
-                else if ("GLib.PtrArray".equals(array.name())) {
-                    builder.addStatement("$T _$LArray = $T.newGPtrArray()",
-                            MemorySegment.class, getName(), ClassNames.INTEROP);
-                }
-
                 // Allocate new GByteArray
                 else if ("GLib.ByteArray".equals(array.name())) {
                     builder.addStatement("$T _$LArray = $T.newGByteArray()",
@@ -180,12 +174,13 @@ public class PreprocessingGenerator extends TypedValueGenerator {
                         MemorySegment.class, getName(), getMemoryLayout(type));
             }
 
-            /*
-             * All other cases:
-             * Allocate a memory segment with the parameter's input value.
-             * We do this for both "inout" and "out" parameters, even
-             * though it should only be required for "inout".
-             */
+            // Out-parameters with a pointer
+            else if (p.direction() != Direction.INOUT && type != null && type.cType().endsWith("**")) {
+                builder.addStatement("$T _$LPointer = _arena.allocate($T.ADDRESS)",
+                        MemorySegment.class, getName(), ValueLayout.class);
+            }
+
+            // All other cases: Allocate a memory segment with the parameter's input value.
             else {
 
                 // Handle an Out<> parameter with a primitive type
@@ -217,50 +212,36 @@ public class PreprocessingGenerator extends TypedValueGenerator {
                         identifier += ".get()";
                         nullCheck += " && " + identifier + " != null";
                     }
-                    CodeBlock valueLayout = getMemoryLayout(type);
+
+                    CodeBlock valueLayout;
+                    if (type != null && type.cType().endsWith("**"))
+                        valueLayout = CodeBlock.of("$T.ADDRESS", ValueLayout.class);
+                    else
+                        valueLayout = getMemoryLayout(type);
 
                     builder.addStatement("$T _$LPointer = _arena.allocate($Z$L)",
                             MemorySegment.class, getName(), valueLayout);
 
-                    // For inout parameters, when the value is not null, write it into the
+                    // For inout parameters, when the value is not null, copy it into the
                     // allocated memory segment.
                     if (p.direction() == Direction.INOUT) {
                         builder.beginControlFlow("if (" + nullCheck + ")");
                         Callable copyFunc = target instanceof StandardLayoutType slt ? slt.copyFunction() : null;
 
-                        // Marshal GList, GHashTable, GValue and GClosure
-                        if (target != null
-                                && (target.checkIsGList() || target.checkIsGHashTable() || target.checkIsGValue() || target.checkIsGClosure())) {
-                            builder.addStatement("_$LPointer.set($Z$T.ADDRESS, 0, $L)",
-                                    getName(),
-                                    ValueLayout.class,
-                                    marshalJavaToNative(CodeBlock.of(identifier)));
-                        }
-
                         // Boxed copy
-                        else if (target != null
-                                && copyFunc == null
-                                && valueLayout.toString().endsWith(".getMemoryLayout()")) {
-                            builder.addStatement("_$1LPointer.set($2T.ADDRESS, 0, $3T.copy($4T.getType(), $1L.get(), "
-                                            + "$5T.getMemoryLayout().byteSize()))",
-                                    getName(),
-                                    ValueLayout.class,
-                                    ClassNames.BOXED_UTIL,
-                                    target.typeName(),
-                                    v.anyType().typeName());
-                        }
+                        if (target != null && copyFunc == null && valueLayout.toString().endsWith(".getMemoryLayout()"))
+                            builder.addStatement("_$1LPointer.set($2T.ADDRESS, 0, $3T.copy($4T.getType(), $1L.get(), $5T.getMemoryLayout().byteSize()))",
+                                    getName(), ValueLayout.class, ClassNames.BOXED_UTIL, target.typeName(), v.anyType().typeName());
 
                         // Call the copy-function
-                        else if (copyFunc != null) {
+                        else if (copyFunc != null && !target.customJava())
                             builder.addStatement("_$1LPointer.set($2T.ADDRESS, 0, $1L.get().$3L().handle())",
                                     getName(), ValueLayout.class, toJavaIdentifier(copyFunc.name()));
-                        }
 
                         // Run regular marshaling code
-                        else {
+                        else
                             builder.addStatement("_$LPointer.set($Z$L, 0, $L)",
                                     getName(), valueLayout, marshalJavaToNative(CodeBlock.of(identifier)));
-                        }
 
                         builder.endControlFlow();
                     }
@@ -372,31 +353,12 @@ public class PreprocessingGenerator extends TypedValueGenerator {
                    .endControlFlow();
         }
 
-        // Transfer ownership of GList/GSList
-        else if (target != null && target.checkIsGList()
-                && !type.isActuallyAnArray()
-                && p.transferOwnership() != TransferOwnership.NONE) {
-            // When full ownership is transferred to native code, our own code has no ownership anymore.
-            // When native code becomes owner of the container, we keep ownership of the values.
-            String owned = p.transferOwnership() == TransferOwnership.FULL ? "NONE" : "VALUES";
-
-            if (p.isOutParameter()) {
-                builder.beginControlFlow("if ($1L != null && $1L.get() != null)", getName())
-                       .addStatement("$L.get().setOwnership($T.$L)", getName(), ClassNames.TRANSFER_OWNERSHIP, owned)
-                       .endControlFlow();
-            } else {
-                builder.beginControlFlow("if ($1L != null)", getName())
-                       .addStatement("$L.setOwnership($T.$L)", getName(), ClassNames.TRANSFER_OWNERSHIP, owned)
-                       .endControlFlow();
-            }
-        }
-
-        // Transfer ownership of structs/unions: Disable the cleaner
         else if (target != null
                 && !(target instanceof Alias a && a.isValueWrapper())
                 && !(target instanceof EnumType)
                 && !target.checkIsGBytes()
                 && !target.checkIsGString()
+                && !target.customJava()
                 && p.transferOwnership() != TransferOwnership.NONE
                 && (p.direction() != Direction.OUT)
                 && !(target instanceof Record r && r.foreign())) {
@@ -570,5 +532,4 @@ public class PreprocessingGenerator extends TypedValueGenerator {
                         .endControlFlow();
         }
     }
-
 }

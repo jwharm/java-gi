@@ -142,8 +142,7 @@ public class BuilderGenerator {
 
         // Javadoc
         if (prp.infoElements().doc() != null)
-            builder.addJavadoc(
-                    new DocGenerator(prp.infoElements().doc()).generate());
+            builder.addJavadoc(new DocGenerator(prp.infoElements().doc()).generate());
 
         // Deprecated annotation
         if (prp.infoAttrs().deprecated())
@@ -155,6 +154,17 @@ public class BuilderGenerator {
 
         // Parameter
         builder.addParameter(generator.getType(), generator.getName());
+
+        // Type variables declaration
+        int generic = prp.anyType().generic();
+        if (generic > 0) {
+            if (prp.anyType() instanceof Type t && t.lookup().checkIsGObject())
+                builder.addTypeVariable(ClassNames.GENERIC_T_GOBJECT);
+            else
+                builder.addTypeVariable(ClassNames.GENERIC_T);
+            if (generic == 2)
+                builder.addTypeVariable(ClassNames.GENERIC_U);
+        }
 
         // Method body
         return builder.addStatement("$T _arena = getArena()", Arena.class)
@@ -171,8 +181,7 @@ public class BuilderGenerator {
     // the argument is a vararg instead of a Set<>. It redirects to the original
     // setter.
     private MethodSpec setterVarargs(Property prp) {
-        MethodSpec.Builder builder = MethodSpec.methodBuilder(
-                        "set" + toCamelCase(prp.name(), true))
+        MethodSpec.Builder builder = MethodSpec.methodBuilder("set" + toCamelCase(prp.name(), true))
                 .addModifiers(Modifier.PUBLIC)
                 .returns(BUILDER_B);
 
@@ -180,8 +189,7 @@ public class BuilderGenerator {
 
         // Javadoc
         if (prp.infoElements().doc() != null)
-            builder.addJavadoc(
-                    new DocGenerator(prp.infoElements().doc()).generate());
+            builder.addJavadoc(new DocGenerator(prp.infoElements().doc()).generate());
 
         // Deprecated annotation
         if (prp.infoAttrs().deprecated())
@@ -212,8 +220,7 @@ public class BuilderGenerator {
 
         // Javadoc
         if (signal.infoElements().doc() != null)
-            builder.addJavadoc(
-                    new DocGenerator(signal.infoElements().doc()).generate());
+            builder.addJavadoc(new DocGenerator(signal.infoElements().doc()).generate());
         builder.addJavadoc("""
                 
                 @param  handler the signal handler

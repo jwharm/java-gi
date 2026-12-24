@@ -1,5 +1,5 @@
 /* Java-GI - Java language bindings for GObject-Introspection-based libraries
- * Copyright (C) 2025 Jan-Willem Harmannij
+ * Copyright (C) 2025-2026 Jan-Willem Harmannij
  *
  * SPDX-License-Identifier: LGPL-2.1-or-later
  *
@@ -19,6 +19,8 @@
 
 package org.javagi.regress;
 
+import java.util.List;
+
 import org.junit.jupiter.api.Test;
 
 import static org.gnome.gi.regress.Regress.*;
@@ -27,11 +29,11 @@ import static org.junit.jupiter.api.Assertions.*;
 public class TestGArray {
     @Test
     void containerReturn() {
-        assertArrayEquals(new String[] {"regress"}, testGarrayContainerReturn());
+        assertIterableEquals(List.of("regress"), testGarrayContainerReturn());
     }
 
     @Test
     void fullReturn() {
-        assertArrayEquals(new String[] {"regress"}, testGarrayFullReturn());
+        assertIterableEquals(List.of("regress"), testGarrayFullReturn());
     }
 }

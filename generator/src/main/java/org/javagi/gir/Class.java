@@ -68,18 +68,19 @@ public final class Class extends GirElement implements RegisteredType, FieldCont
         return this;
     }
 
-    public boolean generic() {
+    public int generic() {
         if (genericActual() != null)
-            return false;
+            return 0;
 
-        if (attrBool("java-gi-generic", false))
-            return true;
+        int generic = attrInt("java-gi-generic");
+        if (generic > 0)
+            return generic;
 
         for (var impl : implements_())
-            if (impl.lookup().generic())
-                return true;
+            if ((generic = impl.lookup().generic()) > 0)
+                return generic;
 
-        return false;
+        return 0;
     }
 
     public RegisteredType genericActual() {

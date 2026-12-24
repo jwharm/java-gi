@@ -97,10 +97,6 @@ public final class Record extends GirElement implements StandardLayoutType, Fiel
             return toJavaQualifiedType(name(), namespace());
     }
 
-    public boolean generic() {
-        return attrBool("java-gi-generic", false);
-    }
-
     public boolean disguised() {
         return attrBool("disguised", false);
     }

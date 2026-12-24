@@ -65,6 +65,14 @@ public class CollectionUtils {
     }
 
     /**
+     * When the list is {@code null} or {@code index} is out of bounds, return
+     * {@code null}, else return the element at the specified index.
+     */
+    public static <A> @Nullable A getOrNull(@Nullable List<A> list, int index) {
+        return list == null || list.size() <= index ? null : list.get(index);
+    }
+
+    /**
      * Return a view of the list with all elements except the first. When the
      * size of the list is 0 or 1, an empty list is returned.
      */
@@ -86,7 +94,8 @@ public class CollectionUtils {
     }
 
     /**
-     * Similar to {@link List#of}, but ignores {@code null} arguments.
+     * Similar to {@link List#of}, but filters {@code null} arguments, and the
+     * returned list does not throw an NPE when calling {@code contains(null)}.
      */
     @SafeVarargs
     public static <T> List<T> listOfNonNull(T... elements) {
@@ -96,5 +105,18 @@ public class CollectionUtils {
         return Stream.of(elements)
                 .filter(Objects::nonNull)
                 .collect(Collectors.toList());
+    }
+
+    /**
+     * Similar to {@link Map#of}, but accepts an unlimited number of arguments,
+     * at the expense of type safety. This will throw a runtime exception when
+     * the arguments are not pairs of T and U.
+     */
+    @SuppressWarnings("unchecked")
+    public static <T, U> Map<T, U> mapOf(Object... keysAndValues) {
+        Map<T, U> map = new HashMap<>();
+        for (int i = 0; i < keysAndValues.length; i += 2)
+            map.put((T) keysAndValues[i], (U) keysAndValues[i + 1]);
+        return map;
     }
 }

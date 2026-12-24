@@ -1,5 +1,5 @@
 /* Java-GI - Java language bindings for GObject-Introspection-based libraries
- * Copyright (C) 2022-2025 Jan-Willem Harmannij
+ * Copyright (C) 2022-2026 Jan-Willem Harmannij
  *
  * SPDX-License-Identifier: LGPL-2.1-or-later
  *
@@ -138,6 +138,17 @@ public class ByteArray extends ProxyInstance {
         return MemorySegment.NULL.equals(result) ? new ByteArray() : new ByteArray(result);
     }
 
+    /**
+     * Decrease the refcount of this byte array.
+     */
+    public void unref() {
+        try {
+            MethodHandles.g_byte_array_unref.invokeExact(handle());
+        } catch (Throwable _err) {
+            throw new AssertionError(_err);
+        }
+    }
+
     private static final class MethodHandles {
         static final VarHandle vh_len = getMemoryLayout().varHandle(
                 MemoryLayout.PathElement.groupElement("len"));
@@ -150,6 +161,11 @@ public class ByteArray extends ProxyInstance {
         static final MethodHandle g_byte_array_new_take = Interop.downcallHandle(
                 "g_byte_array_new_take",
                 FunctionDescriptor.of(ValueLayout.ADDRESS, ValueLayout.ADDRESS, ValueLayout.JAVA_LONG),
+                false);
+
+        static final MethodHandle g_byte_array_unref = Interop.downcallHandle(
+                "g_byte_array_unref",
+                FunctionDescriptor.ofVoid(ValueLayout.ADDRESS),
                 false);
     }
 }

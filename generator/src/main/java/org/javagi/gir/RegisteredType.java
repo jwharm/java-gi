@@ -23,10 +23,7 @@ import org.javagi.javapoet.ClassName;
 import org.javagi.configuration.ClassNames;
 import org.javagi.javapoet.CodeBlock;
 
-import java.util.List;
-
 import static org.javagi.util.Conversions.toJavaQualifiedType;
-import static org.javagi.util.Conversions.uncapitalize;
 
 public sealed interface RegisteredType extends Node
         permits Alias, Callback, Class, EnumType, Interface, Namespace, StandardLayoutType, FieldContainer {
@@ -35,8 +32,15 @@ public sealed interface RegisteredType extends Node
     InfoAttrs infoAttrs();
     InfoElements infoElements();
 
-    default boolean generic() {
-        return false;
+    default int generic() {
+        int generic = attrInt("java-gi-generic");
+        return generic == -1 ? 0 : generic;
+    }
+
+    default boolean genericExtendsGObject() {
+        return (this instanceof Class)
+                || (this instanceof Interface)
+                || attrBool("java-gi-generic-extends-gobject", false);
     }
 
     default ClassName typeName() {
@@ -61,12 +65,13 @@ public sealed interface RegisteredType extends Node
         return typeName().toString();
     }
 
-    default String typeTag() {
-        return uncapitalize(namespace().name() + name());
-    }
-
     default CodeBlock constructorName() {
-        return CodeBlock.of("$T::new", typeName());
+        // All types with custom Java implementations currently don't have a
+        // memory-address-constructor. (This might change in the future.)
+        if (customJava())
+            return CodeBlock.of("null");
+        else
+            return CodeBlock.of("$T::new", typeName());
     }
 
     default CodeBlock destructorName() {
@@ -86,16 +91,6 @@ public sealed interface RegisteredType extends Node
         };
     }
 
-    /** Return true if this is GList or GSList */
-    default boolean checkIsGList() {
-        return cType() != null && List.of("GList", "GSList").contains(cType());
-    }
-
-    /** Return true if this is GHashTable */
-    default boolean checkIsGHashTable() {
-        return cType() != null && "GHashTable".equals(cType());
-    }
-
     /** Return true if this is GBytes */
     default boolean checkIsGBytes() {
         return cType() != null && "GBytes".equals(cType());
@@ -109,11 +104,6 @@ public sealed interface RegisteredType extends Node
     /** Return true if this is GValue */
     default boolean checkIsGValue() {
         return cType() != null && "GValue".equals(cType());
-    }
-
-    /** Return true if this is GClosure */
-    default boolean checkIsGClosure() {
-        return cType() != null && "GClosure".equals(cType());
     }
 
     default boolean isFloating() {

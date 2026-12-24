@@ -27,6 +27,7 @@ public sealed interface AnyType extends Node permits Type, Array {
     TypeName nullableAnnotatedTypeName();
     int allocatedSize(boolean longAsInt);
     boolean isFilename();
+    int genericTypeVariables();
 
     default String name() {
         return attr("name");
@@ -38,5 +39,9 @@ public sealed interface AnyType extends Node permits Type, Array {
 
     default boolean isVoid() {
         return "void".equals(cType());
+    }
+
+    default int generic() {
+        return 0;
     }
 }

@@ -67,7 +67,8 @@ public class EnumGenerator extends RegisteredTypeGenerator {
                 .addMethod(getValueMethod());
 
         if (en instanceof Bitfield)
-            builder.addMethod(staticFlagsConstructor())
+            builder.addAnnotation(ClassNames.FLAGS_ANNOTATION)
+                   .addMethod(staticFlagsConstructor())
                    .addMethod(addressSetConstructor());
         else
             builder.addMethod(addressConstructor());

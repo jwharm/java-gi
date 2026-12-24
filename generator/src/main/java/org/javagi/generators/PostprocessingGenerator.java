@@ -25,6 +25,7 @@ import org.javagi.configuration.ClassNames;
 import org.javagi.gir.*;
 import org.javagi.gir.Class;
 import org.javagi.gir.Record;
+import org.jspecify.annotations.Nullable;
 
 import java.lang.foreign.ValueLayout;
 import java.util.List;
@@ -35,14 +36,14 @@ import static org.javagi.util.Conversions.toJavaBaseType;
 
 public class PostprocessingGenerator extends TypedValueGenerator {
 
-    private final Callable func;
+    private final @Nullable Callable func;
 
     public PostprocessingGenerator(TypedValue value) {
         super(value);
         func = (Callable) switch (v) {
             case ReturnValue _ -> v.parent();
             case Parameter _ -> v.parent().parent();
-            default -> throw new IllegalStateException("Unexpected value: " + v);
+            default -> null;
         };
     }
 
@@ -59,7 +60,7 @@ public class PostprocessingGenerator extends TypedValueGenerator {
     public void generateUpcall(MethodSpec.Builder builder, boolean longAsInt) {
         writePrimitiveAliasPointer(builder);
         writeOutParameter(builder, longAsInt);
-        refGObjectUpcall(builder);
+        changeOwnershipUpcall(builder);
         freeGBytesUpcall(builder);
         freeGStringUpcall(builder);
     }
@@ -81,20 +82,21 @@ public class PostprocessingGenerator extends TypedValueGenerator {
                             .addStatement("$1L.set((int) _$1LPointer.get($2T.JAVA_LONG, 0))", getName(), ValueLayout.class)
                             .endControlFlow();
                 } else {
-                    var stmt = CodeBlock.builder().add("$L.$L",
+                    builder.addStatement("var _$1LValue = _$1LPointer.get($2L, 0)", getName(), getValueLayout(type));
+                    var identifier = CodeBlock.of("_$1LValue", getName());
+
+                    var setValueStmt = CodeBlock.builder().add("$L.$L",
                             getName(),
                             (target instanceof Alias a && a.isValueWrapper()) ? "setValue(" : "set(");
-
-                    CodeBlock identifier = CodeBlock.of("_$LPointer.get($L, 0)", getName(), getValueLayout(type));
                     if ((target instanceof Alias a && a.isValueWrapper()) || (type.isPrimitive() && type.isPointer())) {
-                        stmt.add(identifier);
+                        setValueStmt.add(identifier);
                         if (type.isBoolean())
-                            stmt.add(" != 0");
+                            setValueStmt.add(" != 0");
                     } else {
-                        stmt.add(marshalNativeToJava(type, identifier));
+                        setValueStmt.add(marshalNativeToJava(type, identifier));
                     }
-                    stmt.add(")");
-                    builder.addStatement(stmt.build());
+                    setValueStmt.add(")");
+                    builder.addStatement(setValueStmt.build());
                 }
 
                 // End null-check if-block
@@ -125,8 +127,8 @@ public class PostprocessingGenerator extends TypedValueGenerator {
                         ClassNames.INTEROP, primitiveClassName(toJavaBaseType(t.name())), varName, len, transfer());
             }
 
-            // GArray & GPtrArray
-            else if (listOfNonNull("GLib.Array", "GLib.PtrArray").contains(array.name()) && p.callerAllocates()) {
+            // GArray
+            else if ("GLib.Array".equals(array.name()) && p.callerAllocates()) {
                 stmt.add(marshalNativeToJava(CodeBlock.of("_$LPointer", getName()), false));
             }
 
@@ -194,10 +196,12 @@ public class PostprocessingGenerator extends TypedValueGenerator {
     // Add cleaner to a struct/boxed/union pointer that we "own".
     // * Only for return values and out-parameters
     // * Exclude foreign types
-    // * GBytes and GString have their own postprocessing
-    // * GList/GSList have their own cleaner
+    // * GBytes, GString and GLib collections have custom ownership handling
     // * GTypeInstance/Class/Interface are special cases
     private void takeOwnership(MethodSpec.Builder builder) {
+        if (func == null)
+            return;
+
         if (v instanceof Parameter p && !p.isOutParameter())
             return;
 
@@ -205,7 +209,10 @@ public class PostprocessingGenerator extends TypedValueGenerator {
             return;
 
         if (target instanceof Record r
-                && (r.foreign() || r.checkIsGBytes() || r.checkIsGString() || r.checkIsGList()))
+                && (r.foreign() || r.checkIsGBytes() || r.checkIsGString()))
+            return;
+
+        if (List.of("GList", "GSList", "GPtrArray", "GHashTable").contains(target.cType()))
             return;
 
         if (List.of("GTypeInstance", "GTypeClass", "GTypeInterface").contains(target.cType()))
@@ -316,6 +323,9 @@ public class PostprocessingGenerator extends TypedValueGenerator {
     }
 
     private void reinterpretReturnedSegment(MethodSpec.Builder builder) {
+        if (func == null)
+            return;
+
         var cIdentifier = func.callableAttrs().cIdentifier();
         if (cIdentifier == null)
             return;
@@ -373,7 +383,7 @@ public class PostprocessingGenerator extends TypedValueGenerator {
     }
 
     // Ref GObject when ownership is transferred to a callback out-parameter
-    private void refGObjectUpcall(MethodSpec.Builder builder) {
+    private void changeOwnershipUpcall(MethodSpec.Builder builder) {
         if (v instanceof Parameter p
                 && target != null
                 && target.checkIsGObject()
