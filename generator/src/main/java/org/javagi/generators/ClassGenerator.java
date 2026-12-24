@@ -192,22 +192,13 @@ public class ClassGenerator extends RegisteredTypeGenerator {
     }
 
     private MethodSpec gobjectConstructor() {
-        var builder = MethodSpec.constructorBuilder()
+        return MethodSpec.constructorBuilder()
                 .addJavadoc("Create a new $1L.", name())
                 .addModifiers(Modifier.PUBLIC)
-                .addStatement("super($T.NULL)", MemorySegment.class);
-
-        if (cls.generic() > 0) {
-            builder.addParameter(
-                    ParameterizedTypeName.get(ClassNames.NATIVE_OPERATIONS, ClassNames.GENERIC_T),
-                    "_operationsT");
-            builder.addStatement("this._operationsT = _operationsT");
-        }
-
-        builder.addStatement(
-                "$1T.newGObject(this, $2T.getType(this.getClass()), getMemoryLayout().byteSize(), (Object[]) null)",
-                ClassNames.INSTANCE_CACHE, ClassNames.TYPE_CACHE);
-        return builder.build();
+                .addStatement("super($T.NULL)", MemorySegment.class)
+                .addStatement("$1T.newGObject(this, $2T.getType(this.getClass()), getMemoryLayout().byteSize(), (Object[]) null)",
+                        ClassNames.INSTANCE_CACHE, ClassNames.TYPE_CACHE)
+                .build();
     }
 
     private MethodSpec spliceCollectionWrapper(TypeName actualGeneric) {
