@@ -1,5 +1,6 @@
 // Missing annotations
 util_array_binary_search java-gi-skip
+{Object,ControlBinding}.get_value_array java-gi-skip
 
 // Generic types
 Iterator

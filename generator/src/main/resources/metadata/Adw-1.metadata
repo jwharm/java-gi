@@ -2,6 +2,17 @@
 // with a different return type. Rename to getArrowDirection()
 SplitButton.get_direction name=get_arrow_direction
 
-// Set generic type of EnumListModel and ViewStackPages
+// Set generic types
+ApplicationWindow.get_dialogs.*#return-value.*#type java-gi-generic-actual="Adw.Dialog"
 EnumListModel java-gi-generic-actual="Adw.EnumListItem"
+NavigationView.get_navigation_stack.*#return-value.*#type java-gi-generic-actual="Adw.NavigationPage"
+PreferencesGroup.bind_model.model.*#type java-gi-generic-actual="Adw.PreferencesRow"
+ShortcutsSection java-gi-generic-actual="Adw.ShortcutsItem"
+SidebarSection
+    .bind_model.model.*#type java-gi-generic-actual="Adw.SidebarItem"
+    .get_items.*#return-value.*#type java-gi-generic-actual="Adw.SidebarItem"
 ViewStackPages java-gi-generic-actual="Adw.ViewStackPage"
+TabView.get_pages.*#return-value.*#type java-gi-generic-actual="Adw.TabPage"
+ToggleGroup.get_toggles.*#return-value.*#type java-gi-generic-actual="Adw.Toggle"
+ViewStack.get_pages.*#return-value.*#type java-gi-generic-actual="Adw.ViewStackPage"
+Window.get_dialogs.*#return-value.*#type java-gi-generic-actual="Adw.Dialog"

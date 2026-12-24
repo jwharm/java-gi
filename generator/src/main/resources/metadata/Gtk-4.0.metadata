@@ -161,12 +161,16 @@ FileChooser
 FileDialog
     .get_filters.*#return-value.*#type java-gi-generic-actual="Gtk.FileFilter"
     .set_filters.filters.*#type java-gi-generic-actual="Gtk.FileFilter"
+    .filters.*#type java-gi-generic-actual="Gtk.FileFilter"
 FlowBox
+    .bind_model.model.*#type java-gi-generic-actual="Gtk.Widget"
+ListBox
     .bind_model.model.*#type java-gi-generic-actual="Gtk.Widget"
 Notebook
     .get_pages.*#return-value.*#type java-gi-generic-actual="Gtk.Widget"
-ShortcutController
+ShortcutController java-gi-generic-actual="Gtk.Shortcut"
     .new_for_model.model.*#type java-gi-generic-actual="Gtk.Shortcut"
+    .model.*#type java-gi-generic-actual="Gtk.Shortcut"
 Stack
     .get_pages.*#return-value.*#type java-gi-generic-actual="Gtk.Widget"
 Widget
