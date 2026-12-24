@@ -12,10 +12,11 @@ jobs:
       image: node:trixie
     steps:
       - name: Setup Java
-        uses: actions/setup-java@v5
+        uses: actions/setup-java@v6
         with:
           java-version: 25
           distribution: 'temurin'
+          verify-signature: true
 
       - name: Checkout java-gi repository
         uses: actions/checkout@v6
