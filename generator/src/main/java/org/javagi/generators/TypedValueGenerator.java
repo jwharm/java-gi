@@ -251,14 +251,10 @@ class TypedValueGenerator {
     }
 
     private TypeName getTypeName(AnyType anyType) {
-        if (anyType instanceof Type t && t.typeVariable() instanceof String tv)
-            return TypeVariableName.get(tv);
-
-        return switch (anyType) {
-            case Type t when t.isLong() -> TypeName.INT;
-            case Type t -> t.typeName();
-            case Array a -> ArrayTypeName.of(a.anyType().typeName());
-        };
+        if (anyType instanceof Type t && t.isLong())
+            return TypeName.INT;
+        else
+            return anyType.typeName();
     }
 
     String getName() {
@@ -478,6 +474,9 @@ class TypedValueGenerator {
         // GArray
         // TODO: when ownership is not transferred, unref the GArray
         if (array.name() != null && "GLib.Array".equals(array.name())) {
+            if (array.isPointerArray())
+                return CodeBlock.of("$T.newGArray($L, $L.byteSize(), 1)", ClassNames.INTEROP, stmt, identifier);
+
             CodeBlock elemSize;
             if (elemType.isLong())
                 elemSize = CodeBlock.of("$T.longAsInt() ? 4 : 8", ClassNames.INTEROP);

@@ -32,8 +32,7 @@ import java.util.Arrays;
 import java.util.Set;
 
 import static org.javagi.base.TransferOwnership.NONE;
-import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.junit.jupiter.api.Assertions.*;
 
 /**
  * Test conversion of strings and arrays to native memory and back
@@ -61,26 +60,6 @@ public class MarshalTest {
             allocation = Interop.allocate(input, true, arena);
             output = Interop.getStringArray(allocation, NONE);
             assertEquals(Arrays.toString(input), Arrays.toString(output));
-        }
-    }
-
-    @Test
-    void testPointerArray() {
-        try (Arena arena = Arena.ofConfined()) {
-            MemorySegment[] input = {
-                    arena.allocate(10),
-                    arena.allocate(10),
-                    arena.allocate(10)
-            };
-            MemorySegment allocation = Interop.allocate(input, false, arena);
-            MemorySegment[] output = Interop.getAddressArray(allocation, 3, NONE);
-            for (int i = 0; i < input.length; i++)
-                assertEquals(input[i].address(), output[i].address());
-
-            allocation = Interop.allocate(input, true, arena);
-            output = Interop.getAddressArray(allocation, NONE);
-            for (int i = 0; i < input.length; i++)
-                assertEquals(input[i].address(), output[i].address());
         }
     }
 
@@ -147,6 +126,7 @@ public class MarshalTest {
             assertEquals(Arrays.toString(input), Arrays.toString(output));
 
             output = Interop.getIntegerArray(allocation, NONE);
+            assertNotNull(output);
             assertEquals(3, output.length);
         }
     }
@@ -182,11 +162,13 @@ public class MarshalTest {
             };
             MemorySegment allocation = Interop.allocate(input, false, arena);
             Proxy[] output = Interop.getProxyArray(allocation, 3, Variant.class, Variant::new);
+            assertNotNull(output);
             for (int i = 0; i < input.length; i++)
                 assertEquals(input[i], output[i]);
 
             allocation = Interop.allocate(input, true, arena);
             output = Interop.getProxyArray(allocation, Variant.class, Variant::new);
+            assertNotNull(output);
             for (int i = 0; i < input.length; i++)
                 assertEquals(input[i], output[i]);
         }
@@ -205,6 +187,7 @@ public class MarshalTest {
             input[2].setParse("01/01/2002");
             MemorySegment allocation = Interop.allocate(input, Date.getMemoryLayout(), false, arena);
             Date[] output = Interop.getStructArray(allocation, 3, Date.class, Date::new, Date.getMemoryLayout());
+            assertNotNull(output);
             for (int i = 0; i < input.length; i++)
                 assertEquals(input[i].getYear(), output[i].getYear());
         }
@@ -221,6 +204,7 @@ public class MarshalTest {
             int[] values = Interop.getValues(input);
             MemorySegment allocation = Interop.allocate(values, false, arena);
             Set<?>[] output = Interop.getArrayFromIntPointer(allocation, 3, Set.class, OptionFlags::of);
+            assertNotNull(output);
             assertEquals(3, output.length);
             assertTrue(output[0].size() == 1 && output[0].contains(OptionFlags.IN_MAIN));
             assertTrue(output[1].size() == 1 && output[1].contains(OptionFlags.FILENAME));

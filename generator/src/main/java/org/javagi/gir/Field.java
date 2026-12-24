@@ -86,12 +86,9 @@ public final class Field extends GirElement implements TypedValue {
                 && parent().attr("glib:is-gtype-struct-for") != null)
             return true;
 
-        // Don't generate a getter/setter for padding
-        if ("padding".equals(name()))
-            return true;
-
-        // Don't generate a getter/setter for reserved space
-        return name().contains("reserved");
+        // Don't generate a getter/setter for reserved space, padding, dummy or private_data fields
+        return name() instanceof String name
+                && List.of("padding", "reserved", "_reserved", "dummy", "pdummy", "private_data").contains(name);
     }
 
     public boolean writable() {
