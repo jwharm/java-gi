@@ -366,12 +366,27 @@ class TypedValueGenerator {
                 else
                     yield CodeBlock.of("_$LGString", getName());
             }
-            case Record rec when listOfNonNull("GList", "GSList", "GPtrArray").contains(rec.cType()) ->
-                CodeBlock.of("$L.allocate($L, $L)",
-                        identifier, NativeOperations.getNativeOperationsConstructor(getOrNull(type.anyTypes(), 0)),
-                        transfer());
+            case Record rec when "GList".equals(rec.cType()) ->
+                    CodeBlock.of("$T.allocate($L, $L, $L)",
+                            ClassNames.G_LIST,
+                            identifier,
+                            NativeOperations.getNativeOperationsConstructor(getOrNull(type.anyTypes(), 0)),
+                            transfer());
+            case Record rec when "GSList".equals(rec.cType()) ->
+                    CodeBlock.of("$T.allocate($L, $L, $L)",
+                            ClassNames.G_SLIST,
+                            identifier,
+                            NativeOperations.getNativeOperationsConstructor(getOrNull(type.anyTypes(), 0)),
+                            transfer());
+            case Record rec when "GPtrArray".equals(rec.cType()) ->
+                    CodeBlock.of("$T.allocate($L, $L, $L)",
+                            ClassNames.G_PTR_ARRAY,
+                            identifier,
+                            NativeOperations.getNativeOperationsConstructor(getOrNull(type.anyTypes(), 0)),
+                            transfer());
             case Record rec when "GHashTable".equals(rec.cType()) ->
-                    CodeBlock.of("$L.allocate($L, $L, $L)",
+                    CodeBlock.of("$T.allocate($L, $L, $L, $L)",
+                            ClassNames.G_HASH_TABLE,
                             identifier,
                             NativeOperations.getNativeOperationsConstructor(getOrNull(type.anyTypes(), 0)),
                             NativeOperations.getNativeOperationsConstructor(getOrNull(type.anyTypes(), 1)),
@@ -565,14 +580,27 @@ class TypedValueGenerator {
             return CodeBlock.of("$T.fromGString($L, $T.$L)",
                     ClassNames.INTEROP, identifier, ClassNames.TRANSFER_OWNERSHIP, transferOwnership);
 
-        if (target != null && listOfNonNull("GList", "GSList", "GPtrArray").contains(target.cType()))
-            return CodeBlock.of("new $T($L, $L, $T.$L)",
-                    getTypeName(type), identifier, NativeOperations.getNativeOperationsConstructor(getOrNull(type.anyTypes(), 0)),
+        if (target != null && "GList".equals(target.cType()))
+            return CodeBlock.of("$T.read($L, $L, $T.$L)",
+                    ClassNames.G_LIST, identifier,
+                    NativeOperations.getNativeOperationsConstructor(getOrNull(type.anyTypes(), 0)),
+                    ClassNames.TRANSFER_OWNERSHIP, transferOwnership);
+
+        if (target != null && "GSList".equals(target.cType()))
+            return CodeBlock.of("$T.read($L, $L, $T.$L)",
+                    ClassNames.G_SLIST, identifier,
+                    NativeOperations.getNativeOperationsConstructor(getOrNull(type.anyTypes(), 0)),
+                    ClassNames.TRANSFER_OWNERSHIP, transferOwnership);
+
+        if (target != null && "GPtrArray".equals(target.cType()))
+            return CodeBlock.of("$T.read($L, $L, $T.$L)",
+                    ClassNames.G_PTR_ARRAY, identifier,
+                    NativeOperations.getNativeOperationsConstructor(getOrNull(type.anyTypes(), 0)),
                     ClassNames.TRANSFER_OWNERSHIP, transferOwnership);
 
         if (target != null && "GHashTable".equals(target.cType()))
-            return CodeBlock.of("new $T($L, $L, $L, $T.$L)",
-                    getTypeName(type), identifier,
+            return CodeBlock.of("$T.read($L, $L, $L, $T.$L)",
+                    ClassNames.G_HASH_TABLE, identifier,
                     NativeOperations.getNativeOperationsConstructor(type.anyTypes().get(0)),
                     NativeOperations.getNativeOperationsConstructor(type.anyTypes().get(1)),
                     ClassNames.TRANSFER_OWNERSHIP, transferOwnership);
@@ -615,8 +643,7 @@ class TypedValueGenerator {
         // GArray and GByteArray store the length in the len field
         if (size == null && array != null && array.name() != null) {
             if ("GLib.ByteArray".equals(array.name())) {
-                size = CodeBlock.of("new $T($L).readLen()",
-                        toJavaQualifiedType(array.name(), array.namespace()), identifier);
+                size = CodeBlock.of("new $T($L).readLen()", ClassNames.G_BYTE_ARRAY, identifier);
                 identifier = CodeBlock.of("$T.dereference($L)", ClassNames.INTEROP, identifier);
             } else if ("GLib.Array".equals(array.name())) {
                 size = CodeBlock.of("$T.getGArrayLength($L)", ClassNames.INTEROP, identifier);

@@ -48,7 +48,6 @@ public final class ClassNames {
     public static final ClassName PROXY = get(PKG_BASE, "Proxy");
     public static final ClassName PROXY_INSTANCE = get(PKG_BASE, "ProxyInstance");
     public static final ClassName TRANSFER_OWNERSHIP = get(PKG_BASE, "TransferOwnership");
-    public static final ClassName TYPE_REFERENCE = get(PKG_BASE, "TypeReference");
 
     public static final ClassName ARENAS = get(PKG_INTEROP, "Arenas");
     public static final ClassName ARENA_CLOSE_ACTION = get(PKG_INTEROP, "ArenaCloseAction");
@@ -59,6 +58,12 @@ public final class ClassNames {
 
     public static final ClassName NATIVE_OPERATIONS = get(PKG_OPERATIONS, "NativeOperations");
     public static final ClassName G_OBJECT_OPERATIONS = get(PKG_OPERATIONS, "GObjectOperations");
+
+    public final static ClassName G_BYTE_ARRAY = get(PKG_GLIB, "ByteArray");
+    public final static ClassName G_HASH_TABLE = get(PKG_GLIB, "HashTable");
+    public final static ClassName G_LIST = get(PKG_GLIB, "List");
+    public final static ClassName G_PTR_ARRAY = get(PKG_GLIB, "PtrArray");
+    public final static ClassName G_SLIST = get(PKG_GLIB, "SList");
 
     public static final ClassName AUTO_CLOSEABLE = get(PKG_GIO, "AutoCloseable");
     public static final ClassName LIST_MODEL_JAVA_LIST = get(PKG_GIO, "ListModelJavaList");
@@ -85,10 +90,8 @@ public final class ClassNames {
     public static final ClassName TEMPLATE_TYPES = get(PKG_GTK_TYPES, "TemplateTypes");
 
     // Some frequently used class names
-    public final static ClassName G_BYTE_ARRAY = get("org.gnome.glib", "ByteArray");
     public final static ClassName G_ERROR = get("org.gnome.glib", "GError");
     public final static ClassName G_LIB = get("org.gnome.glib", "GLib");
-    public final static ClassName G_PTR_ARRAY = get("org.gnome.glib", "PtrArray");
     public final static ClassName G_SOURCE_ONCE_FUNC = get("org.gnome.glib", "SourceOnceFunc");
     public final static ClassName G_TYPE = get("org.gnome.glib", "Type");
     public final static ClassName G_VARIANT = get("org.gnome.glib", "Variant");

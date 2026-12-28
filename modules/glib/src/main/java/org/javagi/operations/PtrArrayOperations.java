@@ -19,16 +19,17 @@
 
 package org.javagi.operations;
 
-import org.gnome.glib.PtrArray;
+import org.javagi.glib.PtrArray;
 import org.jspecify.annotations.Nullable;
 
 import java.lang.foreign.MemorySegment;
+import java.util.List;
 
 import static java.lang.foreign.MemorySegment.NULL;
 import static org.javagi.base.TransferOwnership.FULL;
 import static org.javagi.base.TransferOwnership.NONE;
 
-public class PtrArrayOperations<T> implements NativeOperations<PtrArray<T>> {
+public class PtrArrayOperations<T> implements NativeOperations<List<@Nullable T>> {
     private final NativeOperations<T> operations;
 
     public PtrArrayOperations(NativeOperations<T> operations) {
@@ -36,25 +37,25 @@ public class PtrArrayOperations<T> implements NativeOperations<PtrArray<T>> {
     }
 
     @Override
-    public @Nullable PtrArray<T> read(@Nullable MemorySegment address) {
+    public @Nullable List<@Nullable T> read(@Nullable MemorySegment address) {
         if (address == null)
             return null;
-        return new PtrArray<>(address, operations, NONE);
+        return PtrArray.read(address, operations, NONE);
     }
 
     @Override
-    public MemorySegment write(@Nullable PtrArray<T> value) {
-        return value == null ? NULL : value.allocate(operations, NONE);
+    public MemorySegment write(@Nullable List<@Nullable T> value) {
+        return value == null ? NULL : PtrArray.allocate(value, operations, NONE);
     }
 
     @Override
-    public MemorySegment copy(@Nullable PtrArray<T> value) {
-        return value == null ? NULL : value.allocate(operations, FULL);
+    public MemorySegment copy(@Nullable List<@Nullable T> value) {
+        return value == null ? NULL : PtrArray.allocate(value, operations, FULL);
     }
 
     @Override
     public void free(@Nullable MemorySegment address) {
         if (address != null)
-            new PtrArray<>(address, operations, FULL);
+            PtrArray.unref(address);
     }
 }

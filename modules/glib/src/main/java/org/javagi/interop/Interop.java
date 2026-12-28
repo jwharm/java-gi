@@ -37,6 +37,7 @@ import org.gnome.glib.*;
 import org.javagi.base.*;
 
 import org.javagi.base.Enumeration;
+import org.javagi.glib.ByteArray;
 import org.javagi.gobject.annotations.Flags;
 import org.javagi.operations.NativeOperations;
 import org.jspecify.annotations.NullMarked;

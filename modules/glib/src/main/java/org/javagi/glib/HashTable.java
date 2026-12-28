@@ -17,7 +17,7 @@
  * License along with this library; if not, see <http://www.gnu.org/licenses/>.
  */
 
-package org.gnome.glib;
+package org.javagi.glib;
 
 import java.lang.foreign.Arena;
 import java.lang.foreign.FunctionDescriptor;
@@ -27,6 +27,9 @@ import java.lang.foreign.ValueLayout;
 import java.lang.invoke.MethodHandle;
 import java.lang.ref.Cleaner;
 import java.util.*;
+
+import org.gnome.glib.GLib;
+import org.gnome.glib.Type;
 import org.javagi.base.ExceptionHandler;
 import org.javagi.base.Out;
 import org.javagi.base.TransferOwnership;
@@ -39,7 +42,7 @@ import static java.lang.foreign.MemorySegment.NULL;
 import static org.javagi.base.TransferOwnership.*;
 
 /// Use a GHashTable as a Java Map.
-public class HashTable<T, U> extends AbstractMap<@Nullable T, @Nullable U> {
+public final class HashTable {
     static {
         GLib.javagi$ensureInitialized();
     }
@@ -51,7 +54,9 @@ public class HashTable<T, U> extends AbstractMap<@Nullable T, @Nullable U> {
     }
 
     private final static Cleaner CLEANER = Cleaner.create();
-    private final HashMap<@Nullable T, @Nullable U> hashMap = new HashMap<>();
+
+    private HashTable() {
+    }
 
     /// Create a Java Map for the provided GHashTable memory address.
     ///
@@ -59,9 +64,12 @@ public class HashTable<T, U> extends AbstractMap<@Nullable T, @Nullable U> {
     /// @param operationsT native operations for the keys
     /// @param operationsU native operations for the values
     /// @param ownership   specifies how ownership is transferred to us
-    public HashTable(MemorySegment address, NativeOperations<T> operationsT, NativeOperations<U> operationsU, TransferOwnership ownership) {
+    public static <T, U> Map<@Nullable T, @Nullable U> read(MemorySegment address,
+                                                            NativeOperations<T> operationsT, NativeOperations<U> operationsU,
+                                                            TransferOwnership ownership) {
+        HashMap<@Nullable T, @Nullable U> hashMap = new HashMap<>();
         if (address.equals(NULL))
-            return;
+            return hashMap;
 
         try (Arena arena = Arena.ofConfined()) {
             MemorySegment iter = arena.allocate(getHashTableIterMemoryLayout());
@@ -74,13 +82,8 @@ public class HashTable<T, U> extends AbstractMap<@Nullable T, @Nullable U> {
 
         if (ownership == FULL || ownership == CONTAINER)
             unref(address);
-    }
 
-    public HashTable() {
-    }
-
-    public HashTable(Map<T, U> other) {
-        putAll(other);
+        return hashMap;
     }
 
     /// Get the GType of the HashTable class.
@@ -104,69 +107,21 @@ public class HashTable<T, U> extends AbstractMap<@Nullable T, @Nullable U> {
         ).withName("GHashTableIter");
     }
 
-    @Override
-    public Set<Entry<@Nullable T, @Nullable U>> entrySet() {
-        return hashMap.entrySet();
-    }
-
-    @Override
-    public @Nullable U put(@Nullable T key, @Nullable U value) {
-        return hashMap.put(key, value);
-    }
-
-    @Override
-    public boolean isEmpty() {
-        return hashMap.isEmpty();
-    }
-
-    @Override
-    public boolean containsValue(Object value) {
-        return hashMap.containsValue(value);
-    }
-
-    @Override
-    public boolean containsKey(Object key) {
-        return hashMap.containsKey(key);
-    }
-
-    @Override
-    public @Nullable U get(Object key) {
-        return hashMap.get(key);
-    }
-
-    @Override
-    public void putAll(Map<? extends @Nullable T, ? extends @Nullable U> m) {
-        hashMap.putAll(m);
-    }
-
-    @Override
-    public void clear() {
-        hashMap.clear();
-    }
-
-    @Override
-    public Set<@Nullable T> keySet() {
-        return hashMap.keySet();
-    }
-
-    @Override
-    public Collection<@Nullable U> values() {
-        return hashMap.values();
-    }
-
     /// Allocate a new GHashTable with the contents of this Map
     ///
     /// @param operationsT native operations for the keys
     /// @param operationsU native operations for the values
     /// @param ownership   specifies how ownership is transferred
     /// @return the memory address of the GHashTable
-    public MemorySegment allocate(NativeOperations<T> operationsT, NativeOperations<U> operationsU, TransferOwnership ownership) {
+    public static <T, U> MemorySegment allocate(Map<@Nullable T, @Nullable U> hashMap,
+                                                NativeOperations<T> operationsT, NativeOperations<U> operationsU,
+                                                TransferOwnership ownership) {
         MemorySegment hashTable = newFull(operationsT, operationsU);
         for (Map.Entry<T, U> entry : hashMap.entrySet())
             insert(hashTable, operationsT, operationsU, ownership, entry.getKey(), entry.getValue());
 
         if (ownership != FULL)
-            CLEANER.register(this, new HashTableCleaner(hashTable));
+            CLEANER.register(hashMap, new HashTableCleaner(hashTable));
 
         return hashTable;
     }
@@ -175,7 +130,7 @@ public class HashTable<T, U> extends AbstractMap<@Nullable T, @Nullable U> {
     /// is transferred.
     ///
     /// @return the memory address of the GHashTable
-    public MemorySegment allocate() {
+    public static <T, U> MemorySegment allocate(Map<@Nullable T, @Nullable U> hashMap) {
         // Create NativeOperations instances by looking at the classes of the
         // map keys and values.
         NativeOperations<T> operationsT = new NullOperations<>();
@@ -191,7 +146,7 @@ public class HashTable<T, U> extends AbstractMap<@Nullable T, @Nullable U> {
                 }
             }
         }
-        return allocate(operationsT, operationsU, NONE);
+        return allocate(hashMap, operationsT, operationsU, NONE);
     }
 
     // g_hash_table_iter_init
@@ -271,7 +226,7 @@ public class HashTable<T, U> extends AbstractMap<@Nullable T, @Nullable U> {
     }
 
     // g_hash_table_unref
-    private static void unref(MemorySegment address) {
+    public static void unref(MemorySegment address) {
         try {
             NativeHandles.g_hash_table_unref.invokeExact(address);
         } catch (Throwable _err) {

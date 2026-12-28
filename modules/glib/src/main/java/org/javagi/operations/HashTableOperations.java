@@ -19,16 +19,17 @@
 
 package org.javagi.operations;
 
-import org.gnome.glib.HashTable;
+import org.javagi.glib.HashTable;
 import org.jspecify.annotations.Nullable;
 
 import java.lang.foreign.MemorySegment;
+import java.util.Map;
 
 import static java.lang.foreign.MemorySegment.NULL;
 import static org.javagi.base.TransferOwnership.FULL;
 import static org.javagi.base.TransferOwnership.NONE;
 
-public class HashTableOperations<T, U> implements NativeOperations<HashTable<T, U>> {
+public class HashTableOperations<T, U> implements NativeOperations<Map<@Nullable T, @Nullable U>> {
     private final NativeOperations<T> operationsT;
     private final NativeOperations<U> operationsU;
 
@@ -38,25 +39,25 @@ public class HashTableOperations<T, U> implements NativeOperations<HashTable<T, 
     }
 
     @Override
-    public @Nullable HashTable<T, U> read(@Nullable MemorySegment address) {
+    public @Nullable Map<@Nullable T, @Nullable U> read(@Nullable MemorySegment address) {
         if (address == null)
             return null;
-        return new HashTable<>(address, operationsT, operationsU, NONE);
+        return HashTable.read(address, operationsT, operationsU, NONE);
     }
 
     @Override
-    public MemorySegment write(@Nullable HashTable<T, U> value) {
-        return value == null ? NULL : value.allocate(operationsT, operationsU, NONE);
+    public MemorySegment write(@Nullable Map<@Nullable T, @Nullable U> value) {
+        return value == null ? NULL : HashTable.allocate(value, operationsT, operationsU, NONE);
     }
 
     @Override
-    public MemorySegment copy(@Nullable HashTable<T, U> value) {
-        return value == null ? NULL : value.allocate(operationsT, operationsU, FULL);
+    public MemorySegment copy(@Nullable Map<@Nullable T, @Nullable U> value) {
+        return value == null ? NULL : HashTable.allocate(value, operationsT, operationsU, FULL);
     }
 
     @Override
     public void free(@Nullable MemorySegment address) {
         if (address != null)
-            new HashTable<>(address, operationsT, operationsU, FULL);
+            HashTable.unref(address);
     }
 }

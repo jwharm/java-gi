@@ -20,6 +20,8 @@
 package org.javagi.gobject;
 
 import java.lang.foreign.MemorySegment;
+import java.util.List;
+import java.util.Map;
 import java.util.Set;
 
 import org.gnome.glib.*;
@@ -29,13 +31,15 @@ import org.gnome.gobject.*;
 
 import org.javagi.base.Enumeration;
 import org.javagi.base.TransferOwnership;
+import org.javagi.glib.ByteArray;
+import org.javagi.glib.HashTable;
+import org.javagi.glib.PtrArray;
 import org.javagi.gobject.types.TypeCache;
 import org.javagi.interop.Interop;
 import org.jspecify.annotations.NullMarked;
 import org.jspecify.annotations.Nullable;
 
 import static java.util.Objects.requireNonNull;
-import static java.util.Objects.requireNonNullElse;
 import static org.javagi.gobject.types.Types.*;
 import static org.gnome.gobject.GObjects.gtypeGetType;
 import static org.gnome.gobject.GObjects.typeIsA;
@@ -87,14 +91,12 @@ public class ValueUtil {
 
         // GStrv
         if (type.equals(STRV))
-            return Interop.getStringArray(
-                    requireNonNullElse(src.getBoxed(), MemorySegment.NULL),
-                    TransferOwnership.NONE);
+            return Interop.getStringArray(src.getBoxed(), TransferOwnership.NONE);
 
         // GByteArray
         if (type.equals(BYTE_ARRAY)) {
             MemorySegment address = src.getBoxed();
-            ByteArray arr = new ByteArray(requireNonNullElse(address, MemorySegment.NULL));
+            ByteArray arr = new ByteArray(address);
             MemorySegment data = Interop.dereference(address);
             int length = arr.readLen();
             return Interop.getByteArray(data, length, TransferOwnership.NONE);
@@ -165,19 +167,13 @@ public class ValueUtil {
         else if (type.equals(PARAM))          dest.setParam((ParamSpec) src);
         else if (type.equals(STRV))           dest.setBoxed(Interop.allocate((String[]) src, true, Interop.mallocAllocator()));
         else if (type.equals(BYTE_ARRAY))     dest.setBoxed(ByteArray.take((byte[]) src).handle());
+        else if (type.equals(PTR_ARRAY))      dest.setBoxed(PtrArray.allocate((List<?>) src));
+        else if (type.equals(HASH_TABLE))     dest.setBoxed(HashTable.allocate((Map<?, ?>) src));
         else if (type.equals(VARIANT))        dest.setVariant((Variant) src);
         else if (typeIsA(type, OBJECT))       dest.setObject((GObject) src);
         else if (typeIsA(type, ENUM))         dest.setEnum(enumToInt(src));
         else if (typeIsA(type, FLAGS))        dest.setFlags(flagsToInt(src));
-        else if (BoxedUtil.isBoxed(type)) {
-            switch (src) {
-                case HashTable<?, ?> hashTable -> dest.setBoxed(hashTable.allocate());
-                case List<?> list -> dest.setBoxed(list.allocate());
-                case SList<?> slist -> dest.setBoxed(slist.allocate());
-                case PtrArray<?> ptrArray -> dest.setBoxed(ptrArray.allocate());
-                default -> dest.setBoxed(((Proxy) src).handle());
-            }
-        }
+        else if (BoxedUtil.isBoxed(type))     dest.setBoxed(((Proxy) src).handle());
         else throw new UnsupportedOperationException("Unsupported type: " + type);
 
         return true;

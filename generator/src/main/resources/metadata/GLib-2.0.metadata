@@ -63,13 +63,6 @@ MainContext
     .check java-gi-skip
 
 /*
- * GLib.Array and GLib.ByteArray are not generated from the gir data.
- * Java-GI provides a custom ByteArray class.
- */
-Array java-gi-skip
-ByteArray java-gi-custom
-
-/*
  * In the custom Java-GI GList/GSList classes, this function is left
  * out. Mark it explicitly as skipped to prevent dead links to it in
  * the generated javadoc.
@@ -137,29 +130,20 @@ sort_array java-gi-skip
 // Deprecated
 Thread.{create,create_full,foreach,init,set_priority} java-gi-skip
 
-// Generic types
+// These GLib Collection types are custom implemented
+Array java-gi-skip
+ByteArray java-gi-custom
+{List,SList,PtrArray} java-gi-generic=1 java-gi-custom
+HashTable java-gi-generic=2 java-gi-custom
+HashTableIter java-gi-skip
+{ByteArray,HashTable,PtrArray} glib:get-type=()
 
-HashTable java-gi-generic=2
-    .new java-gi-skip
-    .new_full java-gi-skip // custom implementation in GLibPatch
-    .*#method.*key.gpointer#type java-gi-type-variable=T
-    .*#method.*value.gpointer#type java-gi-type-variable=U
-    .{get_keys,get_keys_as_ptr_array}.*#return-value.*.*#type java-gi-type-variable=T name=()
-    .{get_values,get_values_as_ptr_array}.*#return-value.*.*#type java-gi-type-variable=U name=()
-    .lookup.*#return-value.*#type java-gi-type-variable=U
+// Generic types
 HashFunc java-gi-generic=1
     .key.gpointer#type java-gi-type-variable=T
 {HR,H}Func java-gi-generic=2
     .key.gpointer#type java-gi-type-variable=T
     .value.gpointer#type java-gi-type-variable=U
-HashTableIter java-gi-generic=2
-    .*#method.*key.gpointer#type java-gi-type-variable=T
-    .*#method.*value.gpointer#type java-gi-type-variable=U
-
-{List,SList,PtrArray} java-gi-generic=1 java-gi-custom
-HashTable java-gi-generic=2 java-gi-custom
-HashTableIter java-gi-skip
-
 Sequence java-gi-generic=1
     .*.*#parameter.gpointer#type      java-gi-type-variable=T
     .{foreach_range,get,insert_before,move,move_range,range_get_midpoint} java-gi-parent=SequenceIter
@@ -169,7 +153,6 @@ SequenceIter java-gi-generic=1
     .*.*#parameter.gpointer#type    java-gi-type-variable=T
     .*.*#return-value.gpointer#type java-gi-type-variable=T
 SequenceIterCompareFunc java-gi-generic=1
-
 Tree java-gi-generic=2
     .*.*key.*#type   java-gi-type-variable=T
     .*.*value.*#type java-gi-type-variable=U
@@ -181,13 +164,11 @@ TraverseFunc java-gi-generic=2
     .key.*#type java-gi-type-variable=T
     .value.*#type java-gi-type-variable=U
 TraverseNodeFunc java-gi-generic=2
-
 Node java-gi-generic=1
     .{new,child_index,find,find_child}.data.*#type java-gi-type-variable=T
 NodeForeachFunc java-gi-generic=1
 NodeTraverseFunc java-gi-generic=1
     .data.*#type java-gi-type-variable=T
-
 Queue java-gi-generic=1
     .*#field.*List#type.gpointer#type                       java-gi-type-variable=T name=()
     .{find,find_custom,index,remove,remove_all}.data.*#type java-gi-type-variable=T
@@ -196,14 +177,11 @@ Queue java-gi-generic=1
     .push_{head,nth,tail}.data.*#type                       java-gi-type-variable=T
     .*#method.{sibling,link_}.*List#type.gpointer#type      java-gi-type-variable=T
     .*#method.*#return-value.*List#type.gpointer#type       java-gi-type-variable=T name=()
-
     // g_queue_init is only useful for statically-allocated queues
     .init java-gi-skip
-
 AsyncQueue java-gi-generic=1
     .*#method.*#parameter.gpointer#type    java-gi-type-variable=T
     .*#method.*#return-value.gpointer#type java-gi-type-variable=T
-
 ThreadPool java-gi-generic=1
     .*#method.data.gpointer#type java-gi-type-variable=T
 
