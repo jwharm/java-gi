@@ -19,16 +19,17 @@
 
 package org.javagi.gtk;
 
-import org.gnome.glib.SList;
 import org.gnome.gtk.Gtk;
 import org.gnome.gtk.Label;
 import org.gnome.pango.*;
 import org.junit.jupiter.api.Test;
 
+import java.util.List;
+
 import static org.junit.jupiter.api.Assertions.*;
 
 /**
- * Test reading an {@link SList} from a field.
+ * Test reading an SList from a field.
  */
 public class PangoLayoutLineTest {
 
@@ -44,11 +45,11 @@ public class PangoLayoutLineTest {
         Layout layout = new Layout(context);
         layout.setText(TEST_STR, TEST_LENGTH);
 
-        SList<LayoutLine> lines = layout.getLinesReadonly();
+        List<LayoutLine> lines = layout.getLinesReadonly();
         LayoutLine line = lines.getFirst();
         assertNotNull(line);
 
-        SList<LayoutRun> runs = line.readRuns();
+        List<LayoutRun> runs = line.readRuns();
         assertNotNull(runs);
         LayoutRun run = runs.getFirst();
         assertNotNull(run);

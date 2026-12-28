@@ -90,9 +90,7 @@ public class TestAnnotationObject {
             hasBeenCalled.set(true);
             assertIterableEquals(input, list);
         });
-        var list = new org.gnome.glib.List<String>();
-        list.addAll(input);
-        o.emitListSignal(list);
+        o.emitListSignal(input);
         assertTrue(hasBeenCalled.get());
     }
 

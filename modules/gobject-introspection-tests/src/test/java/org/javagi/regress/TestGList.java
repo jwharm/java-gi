@@ -25,8 +25,10 @@ import org.gnome.glib.Type;
 import org.javagi.base.Out;
 import org.junit.jupiter.api.Test;
 
+import java.util.ArrayList;
 import java.util.List;
 
+import static java.util.Objects.requireNonNull;
 import static org.gnome.gi.regress.Regress.*;
 import static org.junit.jupiter.api.Assertions.*;
 
@@ -51,10 +53,8 @@ public class TestGList {
 
     @Test
     void noneIn() {
-        var list = new org.gnome.glib.List<String>();
-        list.addAll(STR_LIST);
-        testGlistNothingIn(list);
-        testGlistNothingIn2(list);
+        testGlistNothingIn(STR_LIST);
+        testGlistNothingIn2(STR_LIST);
     }
 
     @Test
@@ -64,7 +64,7 @@ public class TestGList {
 
     @Test
     void nullOut() {
-        var out = new Out<org.gnome.glib.List<String>>();
+        var out = new Out<List<String>>();
         testGlistNullOut(out);
         assertNotNull(out.get());
         assertTrue(out.get().isEmpty());
@@ -72,9 +72,7 @@ public class TestGList {
 
     @Test
     void containerIn() {
-        var list = new org.gnome.glib.List<Type>();
-        list.add(TestObj.getType());
-        list.add(TestSubObj.getType());
+        var list = List.of(requireNonNull(TestObj.getType()), requireNonNull(TestSubObj.getType()));
         testGlistGtypeContainerIn(list);
     }
 }

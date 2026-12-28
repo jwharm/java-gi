@@ -19,10 +19,11 @@
 
 package org.javagi.regress;
 
-import org.gnome.glib.PtrArray;
 import org.gnome.gobject.Value;
 import org.javagi.gobject.types.Types;
 import org.junit.jupiter.api.Test;
+
+import java.util.ArrayList;
 
 import static org.gnome.gi.regress.Regress.*;
 
@@ -34,12 +35,12 @@ public class TestGPtrArray {
 
     @Test
     void emptyGValuePtrArray() {
-        annotationPtrArray(new PtrArray<>());
+        annotationPtrArray(new ArrayList<>());
     }
 
     @Test
     void nonEmptyGValuePtrArray() {
-        var values = new PtrArray<Value>();
+        var values = new ArrayList<Value>();
 
         var a = new Value();
         a.init(Types.INT);

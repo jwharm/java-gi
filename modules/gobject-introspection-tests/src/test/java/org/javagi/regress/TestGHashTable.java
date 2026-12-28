@@ -21,7 +21,7 @@ package org.javagi.regress;
 
 import org.gnome.gi.regress.TestEnum;
 import org.gnome.gi.regress.TestFlags;
-import org.gnome.glib.HashTable;
+import org.javagi.glib.HashTable;
 import org.gnome.gobject.Value;
 import org.javagi.base.Out;
 import org.javagi.gobject.ValueUtil;
@@ -30,6 +30,7 @@ import org.javagi.interop.Interop;
 import org.junit.jupiter.api.Test;
 
 import java.lang.foreign.Arena;
+import java.util.HashMap;
 import java.util.Map;
 
 import static java.util.Objects.requireNonNull;
@@ -50,8 +51,8 @@ public class TestGHashTable {
         assertEquals(EXPECTED_HASH, testGhashNothingReturn2());
     }
 
-    HashTable<String, Value> gvalueMap(Arena arena) {
-        HashTable<String, Value> map = new HashTable<>();
+    Map<String, Value> gvalueMap(Arena arena) {
+        Map<String, Value> map = new HashMap<>();
         Value v1 = new Value(arena);
         v1.init(Types.INT);
         v1.setInt(12);
@@ -125,7 +126,7 @@ public class TestGHashTable {
 
     @Test
     void nullOut() {
-        var out = new Out<HashTable<String, String>>();
+        var out = new Out<Map<String, String>>();
         testGhashNullOut(out);
         assertNotNull(out.get());
         assertTrue(out.get().isEmpty());
@@ -133,18 +134,18 @@ public class TestGHashTable {
 
     @Test
     void noneIn() {
-        HashTable<String, String> map = new HashTable<>(EXPECTED_HASH);
+        Map<String, String> map = new HashMap<>(EXPECTED_HASH);
         testGhashNothingIn(map);
         testGhashNothingIn2(map);
     }
 
     @Test
     void nested() {
-        HashTable<String, HashTable<String, String>> returned = testGhashNestedEverythingReturn();
+        Map<String, Map<String, String>> returned = testGhashNestedEverythingReturn();
         assertNotNull(returned);
         assertEquals(1, returned.size());
         assertTrue(returned.containsKey("wibble"));
-        HashTable<String, String> ghash = returned.get("wibble");
+        Map<String, String> ghash = returned.get("wibble");
         assertNotNull(ghash);
         assertEquals(3, ghash.size());
         // We can't do anything else with the value.

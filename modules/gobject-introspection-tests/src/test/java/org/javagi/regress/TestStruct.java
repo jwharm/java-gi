@@ -20,14 +20,13 @@
 package org.javagi.regress;
 
 import org.gnome.gi.regress.*;
-import org.gnome.glib.List;
-import org.gnome.glib.PtrArray;
 import org.gnome.gobject.GObject;
 import org.javagi.base.Out;
 import org.junit.jupiter.api.Test;
 
 import java.lang.foreign.Arena;
 import java.util.Arrays;
+import java.util.List;
 
 import static java.lang.foreign.MemorySegment.NULL;
 import static java.util.Objects.requireNonNull;
@@ -80,8 +79,8 @@ public class TestStruct {
     void structWithArrays() {
         var structArray = new TestStructA[] {new TestStructA(), new TestStructA()};
         var objArray = new TestObj[] {new TestObj(), new TestObj(), new TestObj()};
-        var objPtrArray = new PtrArray<>(java.util.List.of(new TestObj(), new TestObj(), new TestObj()));
-        var objList = new List<>(java.util.List.of(new TestObj(), new TestObj(), new TestObj(), new TestObj()));
+        var objPtrArray = List.of(new TestObj(), new TestObj(), new TestObj());
+        var objList = List.of(new TestObj(), new TestObj(), new TestObj(), new TestObj());
         var struct = new TestStructD(structArray, objArray, objArray[0], objList, objPtrArray);
 
         assertEquals(2, requireNonNull(struct.readArray1()).length);

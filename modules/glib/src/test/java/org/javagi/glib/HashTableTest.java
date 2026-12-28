@@ -23,6 +23,8 @@ import org.gnome.glib.*;
 import org.javagi.base.GErrorException;
 import org.junit.jupiter.api.Test;
 
+import java.util.Map;
+
 import static org.junit.jupiter.api.Assertions.*;
 
 /**
@@ -33,7 +35,7 @@ public class HashTableTest {
     @Test
     void testStringHashTable() {
         try {
-            HashTable<String, String> hashTable = Uri.parseParams("name=john&age=41", -1, "&");
+            Map<String, String> hashTable = Uri.parseParams("name=john&age=41", -1, "&");
             assertEquals(2, hashTable.size());
             assertTrue(hashTable.containsKey("name"));
             assertTrue(hashTable.containsKey("age"));

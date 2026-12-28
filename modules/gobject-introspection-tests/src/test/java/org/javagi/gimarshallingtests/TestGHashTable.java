@@ -19,10 +19,12 @@
 
 package org.javagi.gimarshallingtests;
 
-import org.gnome.glib.HashTable;
 import org.javagi.base.Out;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.condition.DisabledOnOs;
+
+import java.util.HashMap;
+import java.util.Map;
 
 import static org.gnome.gi.gimarshallingtests.GIMarshallingTests.*;
 import static org.junit.jupiter.api.Assertions.*;
@@ -31,7 +33,7 @@ import static org.junit.jupiter.api.condition.OS.WINDOWS;
 public class TestGHashTable {
     @Test
     void intNoneReturn() {
-        HashTable<Integer, Integer> hashTable = ghashtableIntNoneReturn();
+        Map<Integer, Integer> hashTable = ghashtableIntNoneReturn();
         assertNotNull(hashTable);
         assertEquals(4, hashTable.size());
         assertEquals(1, hashTable.get(-1));
@@ -42,7 +44,7 @@ public class TestGHashTable {
 
     @Test
     void utf8NoneReturn() {
-        HashTable<String, String> hashTable = ghashtableUtf8NoneReturn();
+        Map<String, String> hashTable = ghashtableUtf8NoneReturn();
         assertNotNull(hashTable);
         assertEquals(4, hashTable.size());
         assertEquals("1", hashTable.get("-1"));
@@ -53,7 +55,7 @@ public class TestGHashTable {
 
     @Test
     void utf8ContainerReturn() {
-        HashTable<String, String> hashTable = ghashtableUtf8ContainerReturn();
+        Map<String, String> hashTable = ghashtableUtf8ContainerReturn();
         assertNotNull(hashTable);
         assertEquals(4, hashTable.size());
         assertEquals("1", hashTable.get("-1"));
@@ -64,7 +66,7 @@ public class TestGHashTable {
 
     @Test
     void utf8FullReturn() {
-        HashTable<String, String> hashTable = ghashtableUtf8FullReturn();
+        Map<String, String> hashTable = ghashtableUtf8FullReturn();
         assertNotNull(hashTable);
         assertEquals(4, hashTable.size());
         assertEquals("1", hashTable.get("-1"));
@@ -75,7 +77,7 @@ public class TestGHashTable {
 
     @Test
     void intNoneIn() {
-        HashTable<Integer, Integer> hashTable = new HashTable<>();
+        Map<Integer, Integer> hashTable = new HashMap<>();
         hashTable.put(-1, 1);
         hashTable.put(0, 0);
         hashTable.put(1, -1);
@@ -85,7 +87,7 @@ public class TestGHashTable {
 
     @Test
     void utf8NoneIn() {
-        HashTable<String, String> hashTable = new HashTable<>();
+        Map<String, String> hashTable = new HashMap<>();
         hashTable.put("-1", "1");
         hashTable.put("0", "0");
         hashTable.put("1", "-1");
@@ -95,7 +97,7 @@ public class TestGHashTable {
 
     @Test
     void utf8ContainerIn() {
-        HashTable<String, String> hashTable = new HashTable<>();
+        Map<String, String> hashTable = new HashMap<>();
         hashTable.put("-1", "1");
         hashTable.put("0", "0");
         hashTable.put("1", "-1");
@@ -105,7 +107,7 @@ public class TestGHashTable {
 
     @Test
     void utf8FullIn() {
-        HashTable<String, String> hashTable = new HashTable<>();
+        Map<String, String> hashTable = new HashMap<>();
         hashTable.put("-1", "1");
         hashTable.put("0", "0");
         hashTable.put("1", "-1");
@@ -115,7 +117,7 @@ public class TestGHashTable {
 
     @Test
     void doubleIn() {
-        HashTable<String, Double> hashTable = new HashTable<>();
+        Map<String, Double> hashTable = new HashMap<>();
         hashTable.put("-1", -0.1);
         hashTable.put("0", 0.0);
         hashTable.put("1", 0.1);
@@ -125,7 +127,7 @@ public class TestGHashTable {
 
     @Test
     void floatIn() {
-        HashTable<String, Float> hashTable = new HashTable<>();
+        Map<String, Float> hashTable = new HashMap<>();
         hashTable.put("-1", -0.1f);
         hashTable.put("0", 0.0f);
         hashTable.put("1", 0.1f);
@@ -135,7 +137,7 @@ public class TestGHashTable {
 
     @Test @DisabledOnOs(WINDOWS)
     void int64In() {
-        HashTable<String, Long> hashTable = new HashTable<>();
+        Map<String, Long> hashTable = new HashMap<>();
         hashTable.put("-1", -1L);
         hashTable.put("0", 0L);
         hashTable.put("1", 1L);
@@ -145,7 +147,7 @@ public class TestGHashTable {
 
     @Test @DisabledOnOs(WINDOWS)
     void uint64In() {
-        HashTable<String, Long> hashTable = new HashTable<>();
+        Map<String, Long> hashTable = new HashMap<>();
         hashTable.put("-1", 0x100000000L);
         hashTable.put("0", 0L);
         hashTable.put("1", 1L);
@@ -155,9 +157,9 @@ public class TestGHashTable {
 
     @Test
     void utf8NoneOut() {
-        var v = new Out<HashTable<String, String>>();
+        var v = new Out<Map<String, String>>();
         ghashtableUtf8NoneOut(v);
-        HashTable<String, String> hashTable = v.get();
+        Map<String, String> hashTable = v.get();
         assertNotNull(hashTable);
         assertEquals(4, hashTable.size());
         assertEquals("1", hashTable.get("-1"));
@@ -168,15 +170,15 @@ public class TestGHashTable {
 
     @Test
     void utf8NoneOutUninitialized() {
-        var v = new Out<HashTable<String, String>>();
+        var v = new Out<Map<String, String>>();
         assertFalse(ghashtableUtf8NoneOutUninitialized(v));
     }
 
     @Test
     void utf8ContainerOut() {
-        var v = new Out<HashTable<String, String>>();
+        var v = new Out<Map<String, String>>();
         ghashtableUtf8ContainerOut(v);
-        HashTable<String, String> hashTable = v.get();
+        Map<String, String> hashTable = v.get();
         assertNotNull(hashTable);
         assertEquals(4, hashTable.size());
         assertEquals("1", hashTable.get("-1"));
@@ -187,15 +189,15 @@ public class TestGHashTable {
 
     @Test
     void utf8ContainerOutUninitialized() {
-        var v = new Out<HashTable<String, String>>();
+        var v = new Out<Map<String, String>>();
         assertFalse(ghashtableUtf8ContainerOutUninitialized(v));
     }
 
     @Test
     void utf8FullOut() {
-        var v = new Out<HashTable<String, String>>();
+        var v = new Out<Map<String, String>>();
         ghashtableUtf8FullOut(v);
-        HashTable<String, String> hashTable = v.get();
+        Map<String, String> hashTable = v.get();
         assertNotNull(hashTable);
         assertEquals(4, hashTable.size());
         assertEquals("1", hashTable.get("-1"));
@@ -206,13 +208,13 @@ public class TestGHashTable {
 
     @Test
     void utf8FullOutUninitialized() {
-        var v = new Out<HashTable<String, String>>();
+        var v = new Out<Map<String, String>>();
         assertFalse(ghashtableUtf8FullOutUninitialized(v));
     }
 
     @Test
     void utf8NoneInout() {
-        HashTable<String, String> hashTable = new HashTable<>();
+        Map<String, String> hashTable = new HashMap<>();
         hashTable.put("-1", "1");
         hashTable.put("0", "0");
         hashTable.put("1", "-1");
@@ -229,7 +231,7 @@ public class TestGHashTable {
 
     @Test
     void utf8ContainerInout() {
-        HashTable<String, String> hashTable = new HashTable<>();
+        Map<String, String> hashTable = new HashMap<>();
         hashTable.put("-1", "1");
         hashTable.put("0", "0");
         hashTable.put("1", "-1");
@@ -246,7 +248,7 @@ public class TestGHashTable {
 
     @Test
     void utf8FullInout() {
-        HashTable<String, String> hashTable = new HashTable<>();
+        Map<String, String> hashTable = new HashMap<>();
         hashTable.put("-1", "1");
         hashTable.put("0", "0");
         hashTable.put("1", "-1");

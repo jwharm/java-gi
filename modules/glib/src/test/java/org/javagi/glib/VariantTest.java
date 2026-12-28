@@ -97,13 +97,13 @@ public class VariantTest {
 
     @Test
     void list() {
-        var list1 = List.of(1, 2, 3);
+        var list1 = java.util.List.of(1, 2, 3);
         assertEquals(list1, Variant.pack(list1).unpack());
 
-        var list2 = List.of("a", "b", "c");
+        var list2 = java.util.List.of("a", "b", "c");
         assertEquals(list2, Variant.pack(list2).unpack());
 
-        var list3 = List.of(list1, list1);
+        var list3 = java.util.List.of(list1, list1);
         assertEquals(list3, Variant.pack(list3).unpack());
     }
 
@@ -143,19 +143,19 @@ public class VariantTest {
     @Test
     void recursive() {
         Variant str = Variant.pack("str");
-        Variant list = Variant.pack(List.of(str));
+        Variant list = Variant.pack(java.util.List.of(str));
         assertEquals("av", list.getTypeString());
 
         // recursive
         Object o1 = list.unpackRecursive();
-        assertInstanceOf(List.class, o1);
-        List<?> list1 = (List<?>) o1;
+        assertInstanceOf(java.util.List.class, o1);
+        java.util.List<?> list1 = (java.util.List<?>) o1;
         assertInstanceOf(String.class, list1.getFirst());
 
         // not recursive
         Object o2 = list.unpack();
-        assertInstanceOf(List.class, o2);
-        List<?> list2 = (List<?>) o2;
+        assertInstanceOf(java.util.List.class, o2);
+        java.util.List<?> list2 = (java.util.List<?>) o2;
         assertInstanceOf(Variant.class, list2.getFirst());
     }
 
