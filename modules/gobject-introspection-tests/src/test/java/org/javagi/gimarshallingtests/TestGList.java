@@ -70,7 +70,7 @@ public class TestGList {
 
     @Test
     void uint32NoneIn() {
-        var list = List.of(-1, 0, 1, 2);
+        var list = List.of(0, -1);
         glistUint32NoneIn(list);
     }
 

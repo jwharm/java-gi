@@ -173,7 +173,8 @@ public class ValueUtil {
         else if (typeIsA(type, OBJECT))       dest.setObject((GObject) src);
         else if (typeIsA(type, ENUM))         dest.setEnum(enumToInt(src));
         else if (typeIsA(type, FLAGS))        dest.setFlags(flagsToInt(src));
-        else if (BoxedUtil.isBoxed(type))     dest.setBoxed(((Proxy) src).handle());
+        else if (BoxedUtil.isBoxed(type) && src instanceof Proxy p)
+                                              dest.setBoxed(p.handle());
         else throw new UnsupportedOperationException("Unsupported type: " + type);
 
         return true;

@@ -135,9 +135,10 @@ public class TestObjectProperties {
     @Test
     void getSetBoxedGList() {
         List<Integer> glist = glistIntNoneReturn();
-        obj.setProperty("some-boxed-glist", glist);
         // Currently unsupported: The boxed type is not registered, and
         // the type hint in the doc comment is not usable here
+        assertThrows(UnsupportedOperationException.class,
+                () -> obj.setProperty("some-boxed-glist", glist));
         assertThrows(UnsupportedOperationException.class,
                      () -> obj.getProperty("some-boxed-glist"));
     }
