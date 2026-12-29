@@ -151,6 +151,7 @@ StringObject java-gi-to-string="getString()"
 StringFilter java-gi-to-string="getSearch()"
 
 // Actual generic types (mostly ListModel element types)
+AlternativeTrigger java-gi-generic-actual="Gtk.ShortcutTrigger"
 Assistant
     .get_pages.*#return-value.*#type java-gi-generic-actual="Gtk.Widget"
 ConstraintLayout
