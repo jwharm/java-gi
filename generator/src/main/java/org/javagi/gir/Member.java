@@ -63,12 +63,11 @@ public final class Member extends GirElement {
             return false;
 
         var that = (Member) obj;
-        return  Objects.equals(this.name(), that.name())
-                && Objects.equals(this.value(), that.value());
+        return  Objects.equals(this.name(), that.name());
     }
 
     @Override
     public int hashCode() {
-        return Objects.hash(name(), value());
+        return Objects.hash(name());
     }
 }
