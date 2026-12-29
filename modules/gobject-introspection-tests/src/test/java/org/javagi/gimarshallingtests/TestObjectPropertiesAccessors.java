@@ -20,7 +20,6 @@
 package org.javagi.gimarshallingtests;
 
 import org.gnome.gi.gimarshallingtests.*;
-import org.gnome.glib.List;
 import org.gnome.glib.Variant;
 import org.gnome.gobject.GObject;
 import org.gnome.gobject.Value;
@@ -28,6 +27,7 @@ import org.javagi.gobject.types.Types;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
+import java.util.List;
 import java.util.Set;
 import java.util.concurrent.atomic.AtomicInteger;
 

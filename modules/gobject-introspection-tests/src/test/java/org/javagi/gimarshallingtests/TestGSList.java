@@ -20,6 +20,7 @@
 package org.javagi.gimarshallingtests;
 
 import org.javagi.base.Out;
+import org.javagi.glib.SList;
 import org.junit.jupiter.api.Test;
 
 import java.util.Collections;
@@ -58,97 +59,83 @@ public class TestGSList {
 
     @Test
     void intNoneIn() {
-        var list = new org.gnome.glib.SList<Integer>();
-        list.addAll(List.of(-1, 0, 1, 2));
-        gslistIntNoneIn(list);
+        gslistIntNoneIn(List.of(-1, 0, 1, 2));
     }
 
     @Test
     void utf8NoneIn() {
-        var list = new org.gnome.glib.SList<String>();
-        list.addAll(TEST_UTF8_LIST);
-        gslistUtf8NoneIn(list);
+        gslistUtf8NoneIn(TEST_UTF8_LIST);
     }
 
     @Test
     void utf8ContainerIn() {
-        var list = new org.gnome.glib.SList<String>();
-        list.addAll(TEST_UTF8_LIST);
-        gslistUtf8ContainerIn(list);
+        gslistUtf8ContainerIn(TEST_UTF8_LIST);
     }
 
     @Test
     void utf8FullIn() {
-        var list = new org.gnome.glib.SList<String>();
-        list.addAll(TEST_UTF8_LIST);
-        gslistUtf8FullIn(list);
+        gslistUtf8FullIn(TEST_UTF8_LIST);
     }
 
     @Test
     void utf8NoneOut() {
-        var v = new Out<org.gnome.glib.SList<String>>();
+        var v = new Out<List<String>>();
         gslistUtf8NoneOut(v);
         assertIterableEquals(TEST_UTF8_LIST, v.get());
     }
 
     @Test
     void utf8NoneOutUninitialized() {
-        var v = new Out<org.gnome.glib.SList<String>>();
+        var v = new Out<List<String>>();
         assertFalse(gslistUtf8NoneOutUninitialized(v));
         assertIterableEquals(Collections.emptyList(), v.get());
     }
 
     @Test
     void utf8ContainerOut() {
-        var v = new Out<org.gnome.glib.SList<String>>();
+        var v = new Out<List<String>>();
         gslistUtf8ContainerOut(v);
         assertIterableEquals(TEST_UTF8_LIST, v.get());
     }
 
     @Test
     void utf8ContainerOutUninitialized() {
-        var v = new Out<org.gnome.glib.SList<String>>();
+        var v = new Out<List<String>>();
         assertFalse(gslistUtf8ContainerOutUninitialized(v));
         assertIterableEquals(Collections.emptyList(), v.get());
     }
 
     @Test
     void utf8FullOut() {
-        var v = new Out<org.gnome.glib.SList<String>>();
+        var v = new Out<List<String>>();
         gslistUtf8FullOut(v);
         assertIterableEquals(TEST_UTF8_LIST, v.get());
     }
 
     @Test
     void utf8FullOutUninitialized() {
-        var v = new Out<org.gnome.glib.SList<String>>();
+        var v = new Out<List<String>>();
         assertFalse(gslistUtf8FullOutUninitialized(v));
         assertIterableEquals(Collections.emptyList(), v.get());
     }
 
     @Test
     void utf8NoneInout() {
-        var list = new org.gnome.glib.SList<String>();
-        list.addAll(TEST_UTF8_LIST);
-        var v = new Out<>(list);
+        var v = new Out<>(TEST_UTF8_LIST);
         gslistUtf8NoneInout(v);
         assertIterableEquals(TEST_UTF8_LIST_OUT, v.get());
     }
 
     @Test
     void utf8ContainerInout() {
-        var list = new org.gnome.glib.SList<String>();
-        list.addAll(TEST_UTF8_LIST);
-        var v = new Out<>(list);
+        var v = new Out<>(TEST_UTF8_LIST);
         gslistUtf8ContainerInout(v);
         assertIterableEquals(TEST_UTF8_LIST_OUT, v.get());
     }
 
     @Test
     void utf8FullInout() {
-        var list = new org.gnome.glib.SList<String>();
-        list.addAll(TEST_UTF8_LIST);
-        var v = new Out<>(list);
+        var v = new Out<>(TEST_UTF8_LIST);
         gslistUtf8FullInout(v);
         assertIterableEquals(TEST_UTF8_LIST_OUT, v.get());
     }

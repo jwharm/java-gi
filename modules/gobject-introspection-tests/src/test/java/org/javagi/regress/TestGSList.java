@@ -19,7 +19,7 @@
 
 package org.javagi.regress;
 
-import org.gnome.glib.SList;
+import org.javagi.glib.SList;
 import org.javagi.base.Out;
 import org.junit.jupiter.api.Test;
 
@@ -49,10 +49,8 @@ public class TestGSList {
 
     @Test
     void noneIn() {
-        var list = new org.gnome.glib.SList<String>();
-        list.addAll(STR_LIST);
-        testGslistNothingIn(list);
-        testGslistNothingIn2(list);
+        testGslistNothingIn(STR_LIST);
+        testGslistNothingIn2(STR_LIST);
     }
 
     @Test
@@ -62,7 +60,7 @@ public class TestGSList {
 
     @Test
     void nullOut() {
-        var out = new Out<SList<String>>();
+        var out = new Out<List<String>>();
         testGslistNullOut(out);
         assertNotNull(out.get());
         assertTrue(out.get().isEmpty());

@@ -20,7 +20,6 @@
 package org.javagi.gimarshallingtests;
 
 import org.gnome.gi.gimarshallingtests.*;
-import org.gnome.glib.List;
 import org.gnome.glib.Variant;
 import org.gnome.gobject.GObject;
 import org.gnome.gobject.Value;
@@ -28,6 +27,8 @@ import org.javagi.gobject.types.Types;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
+import java.util.List;
+import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.atomic.AtomicInteger;
 
@@ -135,11 +136,19 @@ public class TestObjectProperties {
     @Test
     void getSetBoxedGList() {
         List<Integer> glist = glistIntNoneReturn();
-        obj.setProperty("some-boxed-glist", glist);
         // Currently unsupported: The boxed type is not registered, and
         // the type hint in the doc comment is not usable here
         assertThrows(UnsupportedOperationException.class,
+                () -> obj.setProperty("some-boxed-glist", glist));
+        assertThrows(UnsupportedOperationException.class,
                      () -> obj.getProperty("some-boxed-glist"));
+
+        // We can use the builder though:
+        PropertiesObject.builder()
+                .setSomeBoxedGlist(glist)
+                .build();
+        // But we can't get it back, because PropertiesObject doesn't have
+        // typed accessor functions
     }
 
     @Test
@@ -202,6 +211,18 @@ public class TestObjectProperties {
         obj.setProperty("some-byte-array", in);
         byte[] out = (byte[]) obj.getProperty("some-byte-array");
         assertArrayEquals(in, out);
+    }
+
+    @Test
+    void getSetHashTable() {
+        Map<Integer, String> in = Map.of(1, "a", 2, "b");
+        obj.setProperty("some-hash-table", in);
+        assertThrows(UnsupportedOperationException.class,
+                () -> obj.getProperty("some-hash-table"));
+
+        PropertiesObject.builder()
+                .setSomeHashTable(in)
+                .build();
     }
 
     @Test

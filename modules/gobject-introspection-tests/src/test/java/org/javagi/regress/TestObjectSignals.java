@@ -25,7 +25,6 @@ import org.gnome.gi.regress.TestSubObj;
 import org.gnome.gio.Gio;
 import org.gnome.gio.IOErrorEnum;
 import org.gnome.glib.GLib;
-import org.gnome.glib.HashTable;
 import org.javagi.interop.Interop;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Disabled;
@@ -162,12 +161,11 @@ public class TestObjectSignals {
 
     @Test
     void hash() {
-        HashTable<String, Byte> hashTable1 = new HashTable<>();
-        hashTable1.putAll(Map.of("a", (byte) 1, "b", (byte) 2));
+        Map<String, Byte> hashTable1 = Map.of("a", (byte) 1, "b", (byte) 2);
         var o = new TestObj();
         var counter = new AtomicInteger(0);
         o.onSigWithHashProp(hash -> {
-            assertInstanceOf(HashTable.class, hash);
+            assertInstanceOf(Map.class, hash);
             counter.incrementAndGet();
         });
         o.emit("sig-with-hash-prop", hashTable1);

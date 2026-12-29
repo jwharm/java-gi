@@ -16,12 +16,13 @@
  * You should have received a copy of the GNU Lesser General Public
  * License along with this library; if not, see <http://www.gnu.org/licenses/>.
  */
-package org.gnome.glib;
+package org.javagi.glib;
 
+import org.gnome.glib.GLib;
+import org.gnome.glib.Type;
 import org.javagi.base.ProxyInstance;
 import org.javagi.interop.Interop;
 import org.javagi.interop.MemoryCleaner;
-import org.jspecify.annotations.NullMarked;
 import org.jspecify.annotations.Nullable;
 
 import java.lang.foreign.FunctionDescriptor;
@@ -39,8 +40,7 @@ import static org.gnome.glib.GLib.malloc;
  * automatically marshals {@code GByteArray} instances from and to java
  * {@code byte[]} primitives.
  */
-@NullMarked
-public class ByteArray extends ProxyInstance {
+public final class ByteArray extends ProxyInstance {
     static {
         GLib.javagi$ensureInitialized();
     }

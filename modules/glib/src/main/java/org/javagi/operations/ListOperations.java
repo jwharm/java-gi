@@ -19,7 +19,7 @@
 
 package org.javagi.operations;
 
-import org.gnome.glib.List;
+import org.javagi.glib.List;
 import org.jspecify.annotations.Nullable;
 
 import java.lang.foreign.MemorySegment;
@@ -28,7 +28,7 @@ import static java.lang.foreign.MemorySegment.NULL;
 import static org.javagi.base.TransferOwnership.FULL;
 import static org.javagi.base.TransferOwnership.NONE;
 
-public class ListOperations<T> implements NativeOperations<List<T>> {
+public class ListOperations<T> implements NativeOperations<java.util.List<@Nullable T>> {
     private final NativeOperations<T> operations;
 
     public ListOperations(NativeOperations<T> operations) {
@@ -36,25 +36,25 @@ public class ListOperations<T> implements NativeOperations<List<T>> {
     }
 
     @Override
-    public @Nullable List<T> read(@Nullable MemorySegment address) {
+    public java.util.@Nullable List<@Nullable T> read(@Nullable MemorySegment address) {
         if (address == null)
             return null;
-        return new List<>(address, operations, NONE);
+        return List.read(address, operations, NONE);
     }
 
     @Override
-    public MemorySegment write(@Nullable List<T> value) {
-        return value == null ? NULL : value.allocate(operations, NONE);
+    public MemorySegment write(java.util.@Nullable List<@Nullable T> value) {
+        return value == null ? NULL : List.allocate(value, operations, NONE);
     }
 
     @Override
-    public MemorySegment copy(@Nullable List<T> value) {
-        return value == null ? NULL : value.allocate(operations, FULL);
+    public MemorySegment copy(java.util.@Nullable List<@Nullable T> value) {
+        return value == null ? NULL : List.allocate(value, operations, FULL);
     }
 
     @Override
     public void free(@Nullable MemorySegment address) {
         if (address != null)
-            new List<>(address, operations, FULL);
+            List.read(address, operations, FULL);
     }
 }

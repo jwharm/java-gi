@@ -19,7 +19,7 @@
 
 package org.javagi.operations;
 
-import org.gnome.glib.ByteArray;
+import org.javagi.glib.ByteArray;
 import org.javagi.base.TransferOwnership;
 import org.javagi.interop.Interop;
 import org.jspecify.annotations.Nullable;

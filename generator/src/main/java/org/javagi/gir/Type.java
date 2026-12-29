@@ -20,10 +20,7 @@
 package org.javagi.gir;
 
 import org.javagi.configuration.ClassNames;
-import org.javagi.javapoet.ArrayTypeName;
-import org.javagi.javapoet.ParameterizedTypeName;
-import org.javagi.javapoet.TypeName;
-import org.javagi.javapoet.TypeVariableName;
+import org.javagi.javapoet.*;
 
 import static org.javagi.javapoet.TypeName.*;
 import static org.javagi.util.CollectionUtils.*;
@@ -108,8 +105,7 @@ public final class Type extends GirElement implements AnyType, TypeReference {
     }
 
     private TypeName genericTypeName() {
-        var target = lookup();
-        var rawType = toJavaQualifiedType(target.name(), target.namespace());
+        var rawType = (ClassName) rawTypeName();
 
         // Metadata specifies the generic type
         if (genericActual() instanceof RegisteredType actual) {

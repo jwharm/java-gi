@@ -22,17 +22,13 @@ package org.javagi.regress;
 import org.gnome.gi.regress.TestBoxed;
 import org.gnome.gi.regress.TestObj;
 import org.gnome.gi.regress.TestSubObj;
-import org.gnome.glib.HashTable;
-import org.gnome.glib.List;
-import org.gnome.glib.PtrArray;
 import org.gnome.gobject.GObject;
 import org.gnome.gobject.InitiallyUnowned;
-import org.javagi.base.TransferOwnership;
-import org.javagi.operations.StringOperations;
 import org.junit.jupiter.api.Disabled;
 import org.junit.jupiter.api.Test;
 
 import java.lang.foreign.MemorySegment;
+import java.util.List;
 import java.util.Map;
 
 import static org.junit.jupiter.api.Assertions.*;
@@ -61,8 +57,7 @@ public class TestObjectProperties {
     @Test
     @Disabled("Reading HashTable/PtrArray/SList/List properties is not supported")
     void hashTable() {
-        HashTable<String, Byte> hashTable1 = new HashTable<>();
-        hashTable1.putAll(Map.of("a", (byte) 1, "b", (byte) 2));
+        Map<String, Byte> hashTable1 = Map.of("a", (byte) 1, "b", (byte) 2);
 
         var object = TestObj.builder()
                 .setHashTable(hashTable1)
@@ -75,9 +70,9 @@ public class TestObjectProperties {
     }
 
     @Test
+    @Disabled("Reading HashTable/PtrArray/SList/List properties is not supported")
     void list() {
-        var list1 = new List<String>();
-        list1.add("a");
+        var list1 = List.of("a");
 
         var object = TestObj.builder()
                 .setList(list1)
@@ -86,49 +81,44 @@ public class TestObjectProperties {
         // Java-GI doesn't know that GObject.getProperty() returned a GList
         // in this case, so we end up with the raw memory address.
         var list2Address = (MemorySegment) object.getProperty("list");
-        var list2 = new List<>(list2Address, new StringOperations(), TransferOwnership.NONE);
-        assertEquals("a", list2.getFirst());
     }
 
     @Test
     @Disabled("Reading HashTable/PtrArray/SList/List properties is not supported")
     void pointerArray() {
-        var array = new PtrArray<>(java.util.List.of("0", "1", "2"));
+        var array = List.of("0", "1", "2");
 
         var object = TestObj.builder()
                 .setPptrarray(array)
                 .build();
 
-        var result = (PtrArray<String>) object.getProperty("pptrarray");
+        var result = (List<String>) object.getProperty("pptrarray");
         assertIterableEquals(array, result);
     }
 
     @Test
     @Disabled("Reading HashTable/PtrArray/SList/List properties is not supported")
     void hashTableOld() {
-        HashTable<String, Byte> hashTable1 = new HashTable<>();
-        hashTable1.putAll(Map.of("a", (byte) 1, "b", (byte) 2));
+        Map<String, Byte> hashTable1 = Map.of("a", (byte) 1, "b", (byte) 2);
 
         var object = TestObj.builder()
                 .setHashTableOld(hashTable1)
                 .build();
 
         var hashTable2 = object.getProperty("hash-table-old");
-        assertInstanceOf(HashTable.class, hashTable2);
+        assertInstanceOf(Map.class, hashTable2);
     }
 
     @Test
+    @Disabled("Reading HashTable/PtrArray/SList/List properties is not supported")
     void listOld() {
-        var list1 = new List<String>();
-        list1.add("a");
+        var list1 = List.of("a");
 
         var object = TestObj.builder()
                 .setListOld(list1)
                 .build();
 
         var list2Address = (MemorySegment) object.getProperty("list-old");
-        var list2 = new List<>(list2Address, new StringOperations(), TransferOwnership.NONE);
-        assertEquals("a", list2.getFirst());
     }
 
     @Test

@@ -20,9 +20,12 @@
 package org.javagi.gir;
 
 import org.javagi.javapoet.ArrayTypeName;
+import org.javagi.javapoet.ClassName;
 import org.javagi.javapoet.TypeName;
 
 import java.lang.foreign.MemorySegment;
+import java.util.List;
+import java.util.Map;
 
 import static org.javagi.util.Conversions.*;
 
@@ -55,19 +58,24 @@ public interface TypeReference {
     default TypeName typeName() {
         // Type without name: Unknown, fallback to MemorySegment
         if (name() == null)
-            return TypeName.get(MemorySegment.class);
+            return ClassName.get(MemorySegment.class);
 
-        // Get the target type
         var type = lookup();
-
         if (type instanceof Record rec) {
-            // GBytes is treated as a byte[]
-            if (rec.checkIsGBytes())
-                return ArrayTypeName.of(byte.class);
-
-            // GString is treated as a String
-            if (rec.checkIsGString())
-                return TypeName.get(String.class);
+            switch (rec.cType()) {
+                case "GBytes" -> {
+                    return ArrayTypeName.of(byte.class);
+                }
+                case "GString" -> {
+                    return ClassName.get(String.class);
+                }
+                case "GByteArray", "GList", "GPtrArray", "GSList" -> {
+                    return ClassName.get(List.class);
+                }
+                case "GHashTable" -> {
+                    return ClassName.get(Map.class);
+                }
+            }
 
             // A TypeClass or TypeInterface is an inner class
             var outer = rec.isGTypeStructFor();
@@ -75,7 +83,6 @@ public interface TypeReference {
                 return outer.typeName().nestedClass(toJavaSimpleType(type.name(), type.namespace()));
         }
 
-        // Target not found: fallback to MemorySegment
         if (type == null) {
             System.err.println("Cannot resolve type " + name());
             return TypeName.get(MemorySegment.class);

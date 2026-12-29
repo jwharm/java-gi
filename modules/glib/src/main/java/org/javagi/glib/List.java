@@ -17,8 +17,9 @@
  * License along with this library; if not, see <http://www.gnu.org/licenses/>.
  */
 
-package org.gnome.glib;
+package org.javagi.glib;
 
+import org.gnome.glib.GLib;
 import org.javagi.base.*;
 import org.javagi.interop.Interop;
 import org.javagi.operations.NativeOperations;
@@ -30,22 +31,21 @@ import java.lang.foreign.*;
 import java.lang.invoke.MethodHandle;
 import java.lang.invoke.VarHandle;
 import java.lang.ref.Cleaner;
-import java.util.AbstractList;
 import java.util.ArrayList;
 import java.util.Collection;
 
 import static java.lang.foreign.MemorySegment.NULL;
 import static org.javagi.base.TransferOwnership.*;
 
-/// Use a GSList as a Java List.
-public class SList<T> extends AbstractList<@Nullable T> {
+/// Use a GList as a Java List.
+public final class List {
     static {
         GLib.javagi$ensureInitialized();
     }
 
-    private record SListCleaner<T> (MemorySegment slist) implements Runnable {
+    private record ListCleaner<T> (MemorySegment list) implements Runnable {
         public void run() {
-            SListNode<T> node = new SListNode<>(slist);
+            ListNode<T> node = new ListNode<>(list);
             node.free();
         }
     }
@@ -57,59 +57,59 @@ public class SList<T> extends AbstractList<@Nullable T> {
     }
 
     private final static Cleaner CLEANER = Cleaner.create();
-    private final ArrayList<@Nullable T> arrayList = new ArrayList<>();
 
-    /// Create a SList proxy instance for the provided memory address.
+    private List() {
+    }
+
+    /// Create a Java List for the provided memory address.
     ///
-    /// @param address the memory address of the native object
+    /// @param address    the memory address of the native object
     /// @param operations native operations for the keys
     /// @param ownership  specifies how ownership is transferred to us
-    public SList(MemorySegment address, NativeOperations<T> operations, TransferOwnership ownership) {
-        MemorySegment slist = Interop.reinterpret(address, SListNode.getMemoryLayout().byteSize());
+    /// @return the Java List
+    public static <T> java.util.List<@Nullable T> read(MemorySegment address, NativeOperations<T> operations,
+                                                       TransferOwnership ownership) {
+        MemorySegment list = Interop.reinterpret(address, ListNode.getMemoryLayout().byteSize());
+        ArrayList<@Nullable T> arrayList = new ArrayList<>();
 
-        if (slist.equals(NULL))
-            return;
+        if (list.equals(NULL))
+            return arrayList;
 
-        SListNode<T> node = new SListNode<>(slist);
+        ListNode<T> node = new ListNode<>(list);
         while (node != null) {
             arrayList.add(node.readData(operations));
             node.freeData(operations, ownership);
             node = node.readNext();
         }
 
-        if (ownership == FULL || ownership == CONTAINER)
-            new SListNode<>(slist).free();
+        if (ownership == FULL || ownership == CONTAINER) {
+            node = new ListNode<>(list);
+            node.free();
+        }
+
+        return arrayList;
     }
 
-    /// Create a new empty SList.
-    public SList() {
-    }
-
-    /// Create a new SList and copy the elements from `other` into it.
-    ///
-    /// @param other a Collection to copy into the new SList
-    public SList(Collection<T> other) {
-        addAll(other);
-    }
-
-    /// Allocate and return a native GSList.
+    /// Allocate and return a native GList.
     ///
     /// @param  operations native operations for the keys
     /// @param  ownership  specifies how ownership is transferred
-    /// @return the memory address of the first GSList node, or
+    /// @return the memory address of the first GList node, or
     ///         [MemorySegment#NULL] when the list is empty.
-    public MemorySegment allocate(NativeOperations<T> operations, TransferOwnership ownership) {
-        if (arrayList.isEmpty())
+    public static <T> MemorySegment allocate(Collection<@Nullable T> collection,
+                                             NativeOperations<T> operations, TransferOwnership ownership) {
+        if (collection.isEmpty())
             return NULL;
 
         MemorySegment address = NULL;
-        SListNode<T> node = null;
-        SListNode<T> prev;
+        ListNode<T> node = null;
+        ListNode<T> prev;
 
-        for (T t : arrayList) {
+        for (T t : collection) {
             prev = node;
-            node = SListNode.alloc(operations);
+            node = ListNode.alloc(operations);
             node.writeData(t, operations, ownership);
+            node.writePrev(prev);
             if (prev == null)
                 address = node.handle();
             else
@@ -117,85 +117,49 @@ public class SList<T> extends AbstractList<@Nullable T> {
         }
 
         if (ownership == NONE || ownership == ELEMENTS)
-            CLEANER.register(this, new SListCleaner<>(address));
+            CLEANER.register(collection, new ListCleaner<>(address));
 
         return address;
     }
 
-    /// Allocate and return a native GSList, assuming that no ownership
+    /// Allocate and return a native GList, assuming that no ownership
     /// is transferred.
     ///
-    /// @return the memory address of the first GSList node, or
+    /// @return the memory address of the first GList node, or
     ///         [MemorySegment#NULL] when the list is empty.
-    public MemorySegment allocate() {
+    public static <T> MemorySegment allocate(Collection<@Nullable T> collection) {
         // Create a NativeOperations instance by looking at the class of the
         // list elements.
         NativeOperations<T> operations = new NullOperations<>();
-        for (T t : arrayList) {
+        for (T t : collection) {
             if (t != null) {
                 operations = NativeOperations.createFor(t.getClass());
                 break;
             }
         }
-        return allocate(operations, NONE);
-    }
-
-    @Override
-    public @Nullable T get(int index) {
-        return arrayList.get(index);
-    }
-
-    @Override
-    public int size() {
-        return arrayList.size();
-    }
-
-    @Override
-    public @Nullable T set(int index, @Nullable T element) {
-        return arrayList.set(index, element);
-    }
-
-    @Override
-    public void add(int index, @Nullable T element) {
-        arrayList.add(index, element);
-    }
-
-    @Override
-    public @Nullable T remove(int index) {
-        return arrayList.remove(index);
-    }
-
-    @Override
-    public boolean add(@Nullable T t) {
-        return arrayList.add(t);
-    }
-
-    @Override
-    public void clear() {
-        arrayList.clear();
+        return allocate(collection, operations, NONE);
     }
 
     ///
-    /// The `GSList` struct is used for each element in the singly-linked
-    /// list.
+    /// The `GList` struct is used for each element in a doubly-linked list.
     ///
     @Generated("org.javagi.JavaGI")
-    private static class SListNode<T> extends ProxyInstance {
+    private static class ListNode<T> extends ProxyInstance {
         ///
-        /// Create a SList proxy instance for the provided memory address.
+        /// Create a List proxy instance for the provided memory address.
         ///
         /// @param address the memory address of the native object
         ///
-        public SListNode(MemorySegment address) {
+        public ListNode(MemorySegment address) {
             super(Interop.reinterpret(address, getMemoryLayout().byteSize()));
         }
 
         ///
-        /// Allocate a new SList.
+        /// Allocate a new List.
         ///
         /// @param arena to control the memory allocation scope
         ///
-        public SListNode(Arena arena) {
+        public ListNode(Arena arena) {
             super(arena.allocate(getMemoryLayout()));
         }
 
@@ -206,9 +170,10 @@ public class SList<T> extends AbstractList<@Nullable T> {
         ///
         public static MemoryLayout getMemoryLayout() {
             return MemoryLayout.structLayout(
-                    ValueLayout.ADDRESS.withName("data"),
-                    ValueLayout.ADDRESS.withName("next")
-            ).withName("GSList");
+                        ValueLayout.ADDRESS.withName("data"),
+                        ValueLayout.ADDRESS.withName("next"),
+                        ValueLayout.ADDRESS.withName("prev")
+                    ).withName("GList");
         }
 
         ///
@@ -253,9 +218,9 @@ public class SList<T> extends AbstractList<@Nullable T> {
         ///
         /// @return The value of the field `next`
         ///
-        public @Nullable SListNode<T> readNext() {
+        public @Nullable ListNode<T> readNext() {
             MemorySegment _result = (MemorySegment) NativeHandles.next.get(handle(), 0);
-            SListNode<T> _returnValue = NULL.equals(_result) ? null : new SListNode(_result);
+            ListNode<T> _returnValue = NULL.equals(_result) ? null : new ListNode(_result);
             return _returnValue;
         }
 
@@ -264,21 +229,41 @@ public class SList<T> extends AbstractList<@Nullable T> {
         ///
         /// @param next The new value for the field `next`
         ///
-        public void writeNext(@Nullable SListNode<T> next) {
+        public void writeNext(@Nullable ListNode<T> next) {
             NativeHandles.next.set(handle(), 0, (next == null ? NULL : next.handle()));
         }
 
         ///
-        /// Allocates space for one `GSList` element. It is called by the
-        /// g_slist_append(), g_slist_prepend(), g_slist_insert() and
-        /// g_slist_insert_sorted() functions and so is rarely used on its own.
+        /// Read the value of the field `prev`.
         ///
-        /// @return a pointer to the newly-allocated `GSList` element.
+        /// @return The value of the field `prev`
         ///
-        public static <T> SListNode<T> alloc(NativeOperations<T> operations) {
+        public @Nullable ListNode<T> readPrev() {
+            MemorySegment _result = (MemorySegment) NativeHandles.prev.get(handle(), 0);
+            ListNode<T> _returnValue = NULL.equals(_result) ? null : new ListNode(_result);
+            return _returnValue;
+        }
+
+        ///
+        /// Write a value in the field `prev`.
+        ///
+        /// @param prev The new value for the field `prev`
+        ///
+        public void writePrev(@Nullable ListNode<T> prev) {
+            NativeHandles.prev.set(handle(), 0, (prev == null ? NULL : prev.handle()));
+        }
+
+        ///
+        /// Allocates space for one `GList` element. It is called by
+        /// g_list_append(), g_list_prepend(), g_list_insert() and
+        /// g_list_insert_sorted() and so is rarely used on its own.
+        ///
+        /// @return a pointer to the newly-allocated `GList` element
+        ///
+        public static <T> ListNode<T> alloc(NativeOperations<T> operations) {
             MemorySegment _result;
             try {
-                _result = (MemorySegment) NativeHandles.g_slist_alloc.invokeExact();
+                _result = (MemorySegment) NativeHandles.g_list_alloc.invokeExact();
             } catch (Throwable _err) {
                 throw new AssertionError(_err);
             }
@@ -286,28 +271,27 @@ public class SList<T> extends AbstractList<@Nullable T> {
             if (_result == null || _result.equals(NULL)) {
                 return null;
             }
-            SListNode<T> _returnValue = new SListNode(_result);
+            ListNode<T> _returnValue = new ListNode(_result);
             return _returnValue;
         }
 
         ///
-        /// Frees all of the memory used by a `GSList`.
+        /// Frees all of the memory used by a `GList`.
         /// The freed elements are returned to the slice allocator.
         ///
-        /// If list elements contain dynamically-allocated memory,
-        /// you should either use g_slist_free_full() or free them manually
-        /// first.
+        /// If list elements contain dynamically-allocated memory, you should
+        /// either use g_list_free_full() or free them manually first.
         ///
         /// It can be combined with g_steal_pointer() to ensure the list head pointer
         /// is not left dangling:
         /// ```C
-        /// GSList *list_of_borrowed_things = …;  /<!-- -->* (transfer container) *<!-- -->/
-        /// g_slist_free (g_steal_pointer (&list_of_borrowed_things));
+        /// GList *list_of_borrowed_things = …;  /<!-- -->* (transfer container) *<!-- -->/
+        /// g_list_free (g_steal_pointer (&list_of_borrowed_things));
         /// ```
         ///
         public void free() {
             try {
-                NativeHandles.g_slist_free.invokeExact(handle());
+                NativeHandles.g_list_free.invokeExact(handle());
             } catch (Throwable _err) {
                 throw new AssertionError(_err);
             }
@@ -315,10 +299,10 @@ public class SList<T> extends AbstractList<@Nullable T> {
         }
 
         private static final class NativeHandles {
-            static final MethodHandle g_slist_alloc = Interop.downcallHandle("g_slist_alloc",
+            static final MethodHandle g_list_alloc = Interop.downcallHandle("g_list_alloc",
                     FunctionDescriptor.of(ValueLayout.ADDRESS), false);
 
-            static final MethodHandle g_slist_free = Interop.downcallHandle("g_slist_free",
+            static final MethodHandle g_list_free = Interop.downcallHandle("g_list_free",
                     FunctionDescriptor.ofVoid(ValueLayout.ADDRESS), false);
 
             static final VarHandle data = getMemoryLayout().varHandle(
@@ -326,6 +310,9 @@ public class SList<T> extends AbstractList<@Nullable T> {
 
             static final VarHandle next = getMemoryLayout().varHandle(
                     MemoryLayout.PathElement.groupElement("next"));
+
+            static final VarHandle prev = getMemoryLayout().varHandle(
+                    MemoryLayout.PathElement.groupElement("prev"));
         }
     }
 }

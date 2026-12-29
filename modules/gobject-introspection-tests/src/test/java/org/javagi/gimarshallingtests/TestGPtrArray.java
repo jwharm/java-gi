@@ -20,7 +20,6 @@
 package org.javagi.gimarshallingtests;
 
 import org.gnome.gi.gimarshallingtests.BoxedStruct;
-import org.gnome.glib.PtrArray;
 import org.javagi.base.Out;
 import org.junit.jupiter.api.Test;
 
@@ -30,7 +29,7 @@ import static org.gnome.gi.gimarshallingtests.GIMarshallingTests.*;
 import static org.junit.jupiter.api.Assertions.*;
 
 public class TestGPtrArray {
-    private static final PtrArray<String> TEST_UTF8_ARRAY = new PtrArray<>(List.of("0", "1", "2"));
+    private static final List<String> TEST_UTF8_ARRAY = List.of("0", "1", "2");
 
     @Test
     void utf8NoneReturn() {
@@ -49,7 +48,7 @@ public class TestGPtrArray {
 
     @Test
     void boxedStructFullReturn() {
-        PtrArray<BoxedStruct> structs = gptrarrayBoxedStructFullReturn();
+        List<BoxedStruct> structs = gptrarrayBoxedStructFullReturn();
         assertNotNull(structs);
         assertEquals(3, structs.size());
     }
@@ -71,40 +70,40 @@ public class TestGPtrArray {
 
     @Test
     void utf8NoneOut() {
-        var v = new Out<PtrArray<String>>();
+        var v = new Out<List<String>>();
         gptrarrayUtf8NoneOut(v);
         assertIterableEquals(TEST_UTF8_ARRAY, v.get());
     }
 
     @Test
     void utf8NoneOutUninitialized() {
-        var v = new Out<PtrArray<String>>();
+        var v = new Out<List<String>>();
         assertThrows(NullPointerException.class, () -> gptrarrayUtf8NoneOutUninitialized(v));
     }
 
     @Test
     void utf8ContainerOut() {
-        var v = new Out<PtrArray<String>>();
+        var v = new Out<List<String>>();
         gptrarrayUtf8ContainerOut(v);
         assertIterableEquals(TEST_UTF8_ARRAY, v.get());
     }
 
     @Test
     void utf8ContainerOutUninitialized() {
-        var v = new Out<PtrArray<String>>();
+        var v = new Out<List<String>>();
         assertThrows(NullPointerException.class, () -> gptrarrayUtf8ContainerOutUninitialized(v));
     }
 
     @Test
     void utf8FullOut() {
-        var v = new Out<PtrArray<String>>();
+        var v = new Out<List<String>>();
         gptrarrayUtf8FullOut(v);
         assertIterableEquals(TEST_UTF8_ARRAY, v.get());
     }
 
     @Test
     void utf8FullOutUninitialized() {
-        var v = new Out<PtrArray<String>>();
+        var v = new Out<List<String>>();
         assertThrows(NullPointerException.class, () -> gptrarrayUtf8FullOutUninitialized(v));
     }
 
