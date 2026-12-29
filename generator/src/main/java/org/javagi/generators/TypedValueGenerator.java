@@ -799,6 +799,14 @@ class TypedValueGenerator {
             if (rt.getTypeFunc() != null)
                 // Use the raw TypeName: "Foo<Bar, Baz>.getType()" doesn't compile
                 return CodeBlock.of("$T.getType()", type.rawTypeName());
+
+            // Custom implemented collection types
+            switch (rt.cType()) {
+                case "GList", "GSList" -> { return CodeBlock.of("$T.BOXED", ClassNames.TYPES);      }
+                case "GByteArray"      -> { return CodeBlock.of("$T.BYTE_ARRAY", ClassNames.TYPES); }
+                case "GPtrArray"       -> { return CodeBlock.of("$T.PTR_ARRAY", ClassNames.TYPES);  }
+                case "GHashTable"      -> { return CodeBlock.of("$T.HASH_TABLE", ClassNames.TYPES); }
+            }
         }
 
         if (type.typeName().equals(ClassNames.G_TYPE))
