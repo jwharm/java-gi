@@ -36,6 +36,7 @@ public class Patches {
             new GObjectPatch(),
             new GioPatch(),
             new GstPatch(),
+            new GstVideoPatch(),
             new GdkPatch(),
             new GtkPatch(),
             new HarfBuzzPatch()
