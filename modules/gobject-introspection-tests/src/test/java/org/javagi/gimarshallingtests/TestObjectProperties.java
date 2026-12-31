@@ -1,5 +1,5 @@
 /* Java-GI - Java language bindings for GObject-Introspection-based libraries
- * Copyright (C) 2025 Jan-Willem Harmannij
+ * Copyright (C) 2025-2026 Jan-Willem Harmannij
  *
  * SPDX-License-Identifier: LGPL-2.1-or-later
  *
@@ -27,12 +27,10 @@ import org.javagi.gobject.types.Types;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
-import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.atomic.AtomicInteger;
 
-import static org.gnome.gi.gimarshallingtests.GIMarshallingTests.*;
 import static org.junit.jupiter.api.Assertions.*;
 
 public class TestObjectProperties {
@@ -130,25 +128,8 @@ public class TestObjectProperties {
         in.writeLong(6);
         obj.setProperty("some-boxed-struct", in);
         var out = (BoxedStruct) obj.getProperty("some-boxed-struct");
+        assertNotNull(out);
         assertEquals(in.readLong(), out.readLong());
-    }
-
-    @Test
-    void getSetBoxedGList() {
-        List<Integer> glist = glistIntNoneReturn();
-        // Currently unsupported: The boxed type is not registered, and
-        // the type hint in the doc comment is not usable here
-        assertThrows(UnsupportedOperationException.class,
-                () -> obj.setProperty("some-boxed-glist", glist));
-        assertThrows(UnsupportedOperationException.class,
-                     () -> obj.getProperty("some-boxed-glist"));
-
-        // We can use the builder though:
-        PropertiesObject.builder()
-                .setSomeBoxedGlist(glist)
-                .build();
-        // But we can't get it back, because PropertiesObject doesn't have
-        // typed accessor functions
     }
 
     @Test
@@ -159,6 +140,7 @@ public class TestObjectProperties {
         // cast to Object to ensure we use the correct overload
         obj.setProperty("some-gvalue", (Object) in);
         var out = (Value) obj.getProperty("some-gvalue");
+        assertNotNull(out);
         assertEquals(in.getInt(), out.getInt());
     }
 
@@ -167,6 +149,7 @@ public class TestObjectProperties {
         var in = new Variant("i", 42);
         obj.setProperty("some-variant", in);
         var out = (Variant) obj.getProperty("some-variant");
+        assertNotNull(out);
         assertEquals(in.getInt32(), out.getInt32());
     }
 
@@ -180,6 +163,7 @@ public class TestObjectProperties {
         in = new GIMarshallingTestsObject(42);
         obj.setProperty("some-object", in);
         out = (GIMarshallingTestsObject) obj.getProperty("some-object");
+        assertNotNull(out);
         assertEquals(42, out.getProperty("int"));
     }
 

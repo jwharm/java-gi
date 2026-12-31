@@ -19,6 +19,7 @@
 
 package org.javagi.patches;
 
+import org.javagi.gir.Record;
 import org.javagi.util.Patch;
 import org.javagi.gir.*;
 
@@ -50,6 +51,10 @@ public class GstPatch implements Patch {
 
             // Remove GstMapFlags
             remove(ns, Bitfield.class, "name", "MapFlags");
+
+            // Different in GStreamer 1.28 between Linux and Windows/macOS
+            remove(ns, Record.class, "name", "ParamSpecArray");
+            remove(ns, Record.class, "name", "ParamSpecFraction");
         }
     }
 

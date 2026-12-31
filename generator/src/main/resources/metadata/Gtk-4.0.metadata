@@ -136,6 +136,7 @@ StringList.remove  name=remove_at
 AnyFilter     java-gi-generic-actual="Gtk.Filter"
 BookmarkList  java-gi-generic-actual="Gio.FileInfo"
 DirectoryList java-gi-generic-actual="Gio.FileInfo"
+EnumList      java-gi-generic-actual="Gtk.EnumListItem"
 EveryFilter   java-gi-generic-actual="Gtk.Filter"
 MultiFilter   java-gi-generic-actual="Gtk.Filter" java-gi-list-mutable
 MultiSorter   java-gi-generic-actual="Gtk.Sorter" java-gi-list-mutable
@@ -151,6 +152,7 @@ StringObject java-gi-to-string="getString()"
 StringFilter java-gi-to-string="getSearch()"
 
 // Actual generic types (mostly ListModel element types)
+AlternativeTrigger java-gi-generic-actual="Gtk.ShortcutTrigger"
 Assistant
     .get_pages.*#return-value.*#type java-gi-generic-actual="Gtk.Widget"
 ConstraintLayout
