@@ -30,7 +30,11 @@ import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.function.Function;
 
+import org.gnome.gio.AsyncInitable;
+import org.gnome.gio.Initable;
+import org.gnome.glib.GLib;
 import org.javagi.base.Floating;
+import org.javagi.base.GErrorException;
 import org.javagi.base.ProxyInstance;
 import org.javagi.gobject.types.TypeCache;
 import org.javagi.interop.Interop;
@@ -63,7 +67,7 @@ public class InstanceCache {
             }
         }
 
-        record Weak<T>(WeakReference<T> proxy) implements Ref<T> {
+        record Weak<T>(WeakReference<@Nullable T> proxy) implements Ref<T> {
             Weak(@Nullable T proxy) {
                 this(new WeakReference<>(proxy));
             }
@@ -190,7 +194,7 @@ public class InstanceCache {
      * @param gClass  the target typeclass of the instance
      * @return the Java instance, with the correct native memory address
      */
-    public static @Nullable TypeInstance getForInstanceInit(MemorySegment address, MemorySegment gClass) {
+    public static TypeInstance getForInstanceInit(MemorySegment address, MemorySegment gClass) {
         var newType = new TypeClass(gClass).readGType();
 
         if (CONSTRUCTING.isBound()) {
@@ -393,6 +397,30 @@ public class InstanceCache {
         // This object is created on the Java side, so we own it, so there is
         // no need for the additional ref.
         unrefUnownedUserDefinedInstance(object);
+
+        // Call Initable.init() or AsyncInitable.initAsync().
+        initInitableObject(object);
+    }
+
+    // Calls the init or init_async method on GObjects that implement
+    // GInitable or GAsyncInitable. When an object implements both interfaces,
+    // only the synchronous init method is called.
+    private static void initInitableObject(GObject object) {
+        if (object instanceof Initable initable) {
+            try {
+                initable.init(null);
+            } catch (GErrorException e) {
+                throw new RuntimeException(e);
+            }
+        } else if (object instanceof AsyncInitable asyncInitable) {
+            asyncInitable.initAsync(GLib.PRIORITY_DEFAULT, null, res -> {
+                try {
+                    asyncInitable.initFinish(res);
+                } catch (GErrorException e) {
+                    throw new RuntimeException(e);
+                }
+            });
+        }
     }
 
     // Calls g_object_add_toggle_ref
