@@ -30,6 +30,8 @@ import org.jspecify.annotations.Nullable;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
 
+import java.util.concurrent.atomic.AtomicBoolean;
+
 import static org.junit.jupiter.api.Assertions.*;
 
 /**
@@ -70,10 +72,17 @@ public class InitableClassTest {
     @Test
     void testAsyncInitable() {
         MainLoop loop = new MainLoop(MainContext.getThreadDefault(), true);
-        FooAsync foo = new FooAsync();
-        GLib.idleAddOnce(loop::quit);
+        AtomicBoolean success = new AtomicBoolean();
+        GLib.idleAddOnce(() -> {
+            FooAsync foo = new FooAsync();
+            GLib.timeoutAdd(GLib.PRIORITY_LOW, 100, () -> {
+                success.set(foo.initialized);
+                loop.quit();
+                return GLib.SOURCE_REMOVE;
+            });
+        });
         loop.run();
-        assertTrue(foo.initialized);
+        assertTrue(success.get());
     }
 
     public static class FooAsync extends GObject implements AsyncInitable {
